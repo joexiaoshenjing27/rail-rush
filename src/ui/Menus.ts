@@ -301,14 +301,14 @@ export class MenusController {
           <div class="shop-item-title">🛹 防撞滑板 (持有 ${this.save.data.hoverboards})</div>
           <div class="shop-item-desc">持续 30 秒，抵挡 1 次致命撞击</div>
         </div>
-        <button class="btn-buy" id="buy-board" ${coins < CONFIG.HOVERBOARD_COST ? 'disabled' : ''}>● ${CONFIG.HOVERBOARD_COST}</button>
+        <button class="btn-buy" id="buy-board" ${coins < CONFIG.HOVERBOARD_COST ? 'disabled' : ''}>★ ${CONFIG.HOVERBOARD_COST}</button>
       </div>
       <div class="shop-item">
         <div class="shop-item-info">
           <div class="shop-item-title">🎁 神秘补给盒</div>
           <div class="shop-item-desc">随机开出金币、滑板或复活钥匙</div>
         </div>
-        <button class="btn-buy" id="buy-mystery" ${coins < CONFIG.MYSTERY_BOX_COST ? 'disabled' : ''}>● ${CONFIG.MYSTERY_BOX_COST}</button>
+        <button class="btn-buy" id="buy-mystery" ${coins < CONFIG.MYSTERY_BOX_COST ? 'disabled' : ''}>★ ${CONFIG.MYSTERY_BOX_COST}</button>
       </div>
     `;
 
@@ -342,6 +342,7 @@ export class MenusController {
         { length: CONFIG.MAX_UPGRADE_LEVEL },
         (_, i) => `<span class="level-pip ${i < lv ? 'filled' : ''}"></span>`
       ).join('');
+      const maxClass = cost === null ? ' btn-buy-max' : '';
 
       const item = document.createElement('div');
       item.className = 'shop-item';
@@ -351,8 +352,8 @@ export class MenusController {
           <div class="shop-item-desc">${meta.desc} · 当前 ${curDur} 秒</div>
           <div class="level-pips">${pips}</div>
         </div>
-        <button class="btn-buy" data-upgrade="${key}" ${cost === null || coins < cost ? 'disabled' : ''}>
-          ${cost === null ? '已满级' : `● ${cost}`}
+        <button class="btn-buy${maxClass}" data-upgrade="${key}" ${cost === null || coins < cost ? 'disabled' : ''}>
+          ${cost === null ? '已满级' : `★ ${cost}`}
         </button>
       `;
       upg.appendChild(item);
@@ -381,7 +382,7 @@ export class MenusController {
         return `
           <div class="mission-card ${m.done ? 'done' : ''}">
             <div class="mission-head">
-              <span>${m.done ? '✅' : '⬜'} ${m.title}</span>
+              <span>${m.done ? '✅' : '🎯'} ${m.title}</span>
               <span>${m.progress} / ${m.target}</span>
             </div>
             <div class="mission-bar"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
@@ -399,14 +400,19 @@ export class MenusController {
     for (const c of CHARACTERS) {
       const unlocked = d.characters.unlocked.includes(c.id);
       const selected = d.characters.selected === c.id;
+      const btnStateClass = selected
+        ? ' btn-buy-selected'
+        : unlocked
+          ? ' btn-buy-equip'
+          : '';
       const card = document.createElement('div');
       card.className = `char-card ${selected ? 'selected' : ''}`;
       card.innerHTML = `
         <div class="char-avatar" style="background:${c.colors.jacket}">${c.emoji}</div>
         <div class="shop-item-title">${c.name} (${c.en})</div>
         <div class="shop-item-desc">${c.desc}</div>
-        <button class="btn-buy" data-char="${c.id}" ${!unlocked && d.coins < c.cost ? 'disabled' : ''}>
-          ${selected ? '已出战' : unlocked ? '选择出战' : `解锁 ● ${c.cost}`}
+        <button class="btn-buy${btnStateClass}" data-char="${c.id}" ${!unlocked && d.coins < c.cost ? 'disabled' : ''}>
+          ${selected ? '✓ 已出战' : unlocked ? '选择出战' : `解锁 ★ ${c.cost}`}
         </button>
       `;
       list.appendChild(card);

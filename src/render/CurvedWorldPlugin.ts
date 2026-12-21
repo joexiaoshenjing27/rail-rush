@@ -6,15 +6,15 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 export const CurvedWorldState = {
   enabled: true,
   originZ: 0,
-  curveY: 0.0016,
+  curveY: 0.0014,
   curveX: 0,
   time: 0,
 
   update(dt: number, playerZ: number): void {
     this.originZ = playerZ;
     this.time += dt;
-    // Gentle horizon sway between -0.0008 and +0.0008
-    this.curveX = Math.sin(this.time * 0.18) * 0.0008;
+    // Gentle horizon sway between -0.0007 and +0.0007
+    this.curveX = Math.sin(this.time * 0.16) * 0.0007;
   },
 };
 
@@ -36,17 +36,13 @@ export class CurvedWorldPlugin extends MaterialPluginBase {
     ubo: Array<{ name: string; size: number; type: string }>;
     vertex: string;
   } {
+    // Pack all curve parameters into a single vec4 for guaranteed 16-byte std140 UBO alignment
+    // across all WebGL2 drivers and materials (both solid-colored and textured).
     return {
-      ubo: [
-        { name: 'curveOriginZ', size: 1, type: 'float' },
-        { name: 'curveY', size: 1, type: 'float' },
-        { name: 'curveX', size: 1, type: 'float' },
-      ],
+      ubo: [{ name: 'uCurveParams', size: 4, type: 'vec4' }],
       vertex: `
         #ifdef CURVED_WORLD
-          uniform float curveOriginZ;
-          uniform float curveY;
-          uniform float curveX;
+          uniform vec4 uCurveParams;
         #endif
       `,
     };
@@ -54,9 +50,13 @@ export class CurvedWorldPlugin extends MaterialPluginBase {
 
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
     if (CurvedWorldState.enabled) {
-      uniformBuffer.updateFloat('curveOriginZ', CurvedWorldState.originZ);
-      uniformBuffer.updateFloat('curveY', CurvedWorldState.curveY);
-      uniformBuffer.updateFloat('curveX', CurvedWorldState.curveX);
+      uniformBuffer.updateFloat4(
+        'uCurveParams',
+        CurvedWorldState.originZ,
+        CurvedWorldState.curveY,
+        CurvedWorldState.curveX,
+        0.0
+      );
     }
   }
 
@@ -65,9 +65,10 @@ export class CurvedWorldPlugin extends MaterialPluginBase {
       return {
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
           #ifdef CURVED_WORLD
-            float cw_d = max(0.0, worldPos.z - curveOriginZ);
-            worldPos.y -= curveY * cw_d * cw_d;
-            worldPos.x += curveX * cw_d * cw_d;
+            float cw_d = max(0.0, worldPos.z - uCurveParams.x);
+            float cw_d2 = cw_d * cw_d;
+            worldPos.y -= uCurveParams.y * cw_d2;
+            worldPos.x += uCurveParams.z * cw_d2;
           #endif
         `,
       };

@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>轨道疾跑 Rail Rush — Babylon.js 3D 无尽跑酷</title>
+  <title>轨道疾跑 Rail Rush — 3D 街头无尽跑酷</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d4ed8' stroke='%230f172a' stroke-width='4'/%3E%3Cpath d='M18 46 L28 18 L46 18 L34 33 L46 33 L24 52 L30 37 L18 37 Z' fill='%23facc15' stroke='%230f172a' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
 </head>
 <body>
   <div id="game-root">
@@ -15,88 +16,128 @@
     <!-- In-Game HUD -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hud-left">
-          <div class="hud-pill hud-score-pill">
+        <!-- Top-Left: Pause, Mute & Zone Badge -->
+        <div class="hud-top-left">
+          <div class="hud-controls-row">
+            <button class="btn-hud-icon btn-pause-arcade touch-btn" id="btn-pause" title="暂停 (P / Esc)" aria-label="暂停">⏸</button>
+            <button class="btn-hud-icon btn-mute-arcade touch-btn" id="btn-mute" title="静音 (M)" aria-label="静音">🔊</button>
+          </div>
+          <div class="hud-meta-row">
+            <div class="hud-zone-badge" id="hud-theme">城市高架</div>
+            <div class="hud-fps-badge hidden" id="hud-fps">60 FPS</div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Slanted Arcade Score, Multiplier, Coins & Keys -->
+        <div class="hud-top-right">
+          <div class="hud-score-box">
             <span class="hud-mult" id="hud-multiplier">x1</span>
             <span class="hud-score" id="hud-score">000000</span>
           </div>
-          <div class="hud-row">
-            <div class="hud-pill hud-coin-pill">
-              <span class="icon-coin">●</span>
+          <div class="hud-currency-row">
+            <div class="arcade-pill pill-coin hud-counter-pill">
+              <span class="coin-emblem" aria-hidden="true">★</span>
               <span id="hud-coins">0</span>
             </div>
-            <div class="hud-pill hud-key-pill">
-              <span>🔑</span>
+            <div class="arcade-pill pill-key hud-counter-pill">
+              <span class="pill-emoji" aria-hidden="true">🔑</span>
               <span id="hud-keys">0</span>
             </div>
-            <div class="hud-pill hud-theme-pill" id="hud-theme">城市高架</div>
-            <div class="hud-pill hud-fps-pill hidden" id="hud-fps">60 FPS</div>
           </div>
-        </div>
-
-        <div class="hud-right">
-          <button class="btn-icon touch-btn" id="btn-mute" title="静音 (M)" aria-label="静音">🔊</button>
-          <button class="btn-icon touch-btn" id="btn-pause" title="暂停 (P / Esc)" aria-label="暂停">⏸</button>
         </div>
       </div>
 
-      <!-- Active Powerup Timers -->
+      <!-- Active Powerup Timers (Left Side) -->
       <div id="hud-powerups"></div>
 
       <!-- Stumble Danger Banner -->
       <div id="hud-danger" class="hidden">⚠ 巡逻机器人贴近中！10 秒内再次绊倒将被抓</div>
 
-      <!-- Bottom Controls Bar: Touch Hoverboard Button + Desktop Hints -->
+      <!-- Bottom Controls Bar: Hoverboard FAB + Desktop Hints -->
       <div class="hud-bottom">
-        <button class="btn-board-fab touch-btn" id="btn-hud-board" title="激活滑板 (E / 双击空格 / 双击屏幕)">
-          <span>🛹</span>
+        <button class="btn-board-fab touch-btn" id="btn-hud-board" title="激活滑板 (E / 双击空格 / 双击屏幕)" aria-label="激活滑板">
+          <span class="board-fab-icon" aria-hidden="true">🛹</span>
           <span class="board-count" id="hud-boards">0</span>
         </button>
 
         <div id="hud-hints">
           <span><kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> 换道</span>
           <span><kbd>↑</kbd>/<kbd>W</kbd>/<kbd>Space</kbd> 跳</span>
-          <span><kbd>↓</kbd>/<kbd>S</kbd>/<kbd>Shift</kbd> 滑铲/速降</span>
+          <span><kbd>↓</kbd>/<kbd>S</kbd>/<kbd>Shift</kbd> 滑铲</span>
           <span><kbd>E</kbd>/双击<kbd>Space</kbd> 滑板</span>
           <span><kbd>P</kbd> 暂停</span>
         </div>
+
+        <div class="hud-bottom-spacer" aria-hidden="true"></div>
       </div>
     </div>
 
-    <!-- Main Menu Overlay -->
-    <div id="menu-main" class="overlay">
-      <div class="menu-top-bar">
-        <div class="currency-group">
-          <div class="hud-pill hud-coin-pill"><span class="icon-coin">●</span> <span id="menu-coins">0</span></div>
-          <div class="hud-pill hud-key-pill"><span>🔑</span> <span id="menu-keys">0</span></div>
-          <div class="hud-pill hud-board-pill"><span>🛹</span> <span id="menu-boards">0</span></div>
+    <!-- Main Menu Overlay (Crystal Clear Center for Live 3D Runner!) -->
+    <div id="menu-main" class="overlay menu-overlay">
+      <div class="menu-top-group">
+        <div class="menu-top-bar">
+          <div class="currency-group">
+            <div class="arcade-pill pill-coin">
+              <span class="coin-emblem" aria-hidden="true">★</span>
+              <span id="menu-coins">0</span>
+            </div>
+            <div class="arcade-pill pill-key">
+              <span class="pill-emoji" aria-hidden="true">🔑</span>
+              <span id="menu-keys">0</span>
+            </div>
+            <div class="arcade-pill pill-board">
+              <span class="pill-emoji" aria-hidden="true">🛹</span>
+              <span id="menu-boards">0</span>
+            </div>
+          </div>
+          <div class="arcade-pill pill-best">
+            <span class="pill-emoji" aria-hidden="true">👑</span>
+            <span class="best-label">最高分</span>
+            <strong id="menu-highscore">0</strong>
+          </div>
         </div>
-        <div class="hud-pill hud-best-pill">最高分 <strong id="menu-highscore">0</strong></div>
+
+        <div class="menu-logo-wrap">
+          <h1 class="game-title">
+            <span class="title-cn" data-text="轨道疾跑">轨道疾跑</span>
+            <span class="title-en">RAIL RUSH</span>
+          </h1>
+        </div>
       </div>
 
-      <div class="menu-center">
-        <div class="title-badge">Babylon.js 引擎驱动 · 弯曲世界 3D 跑酷</div>
-        <h1 class="game-title">
-          <span class="title-cn">轨道疾跑</span>
-          <span class="title-en">RAIL RUSH</span>
-        </h1>
-        <p class="game-subtitle">键盘与触屏双端低延迟优化 · 三大动态主题 · 原创卡通美术与音效</p>
+      <!-- Open transparent center so the sunlit 3D runner on the tracks is the hero -->
+      <div class="menu-hero-spacer" aria-hidden="true"></div>
 
-        <button class="btn-primary btn-play" id="btn-play" data-nav="0">
-          ▶ 开始奔跑 <span class="key-badge">Enter</span>
+      <div class="menu-bottom-group">
+        <button class="btn-arcade btn-green btn-play" id="btn-play" data-nav="0">
+          <span class="play-icon" aria-hidden="true">▶</span>
+          <span>开始奔跑</span>
+          <span class="key-badge">Enter</span>
         </button>
 
-        <div class="menu-grid">
-          <button class="btn-secondary" id="btn-shop" data-nav="1">🛒 道具商店</button>
-          <button class="btn-secondary" id="btn-missions" data-nav="2">🎯 任务倍率 <span class="badge-mini" id="menu-mult-badge">x1</span></button>
-          <button class="btn-secondary" id="btn-characters" data-nav="3">🏃 角色仓库</button>
-          <button class="btn-secondary" id="btn-controls" data-nav="4">⌨ 键位与触控</button>
-          <button class="btn-secondary" id="btn-settings" data-nav="5">⚙ 设置与存档</button>
-        </div>
-      </div>
-
-      <div class="menu-footer">
-        支持方向键 / WASD / 触屏手势滑动 · 自动本地保存并支持存档码同步
+        <nav class="menu-dock" aria-label="主菜单功能">
+          <button class="dock-btn dock-orange" id="btn-shop" data-nav="1">
+            <span class="dock-icon" aria-hidden="true">🛒</span>
+            <span class="dock-label">商店</span>
+          </button>
+          <button class="dock-btn dock-purple" id="btn-missions" data-nav="2">
+            <span class="badge-mini" id="menu-mult-badge">x1</span>
+            <span class="dock-icon" aria-hidden="true">🎯</span>
+            <span class="dock-label">任务</span>
+          </button>
+          <button class="dock-btn dock-cyan" id="btn-characters" data-nav="3">
+            <span class="dock-icon" aria-hidden="true">🏃</span>
+            <span class="dock-label">角色</span>
+          </button>
+          <button class="dock-btn dock-blue" id="btn-controls" data-nav="4">
+            <span class="dock-icon" aria-hidden="true">⌨</span>
+            <span class="dock-label">键位</span>
+          </button>
+          <button class="dock-btn dock-slate" id="btn-settings" data-nav="5">
+            <span class="dock-icon" aria-hidden="true">⚙</span>
+            <span class="dock-label">设置</span>
+          </button>
+        </nav>
       </div>
     </div>
 
@@ -106,14 +147,17 @@
         <div class="modal-header">
           <h2>🛒 道具商店</h2>
           <div class="modal-currency">
-            <span class="hud-pill hud-coin-pill"><span class="icon-coin">●</span> <span id="shop-coins">0</span></span>
-            <button class="btn-close" data-close-modal="modal-shop">✕</button>
+            <span class="arcade-pill pill-coin modal-coin-pill">
+              <span class="coin-emblem" aria-hidden="true">★</span>
+              <span id="shop-coins">0</span>
+            </span>
+            <button class="btn-close" data-close-modal="modal-shop" aria-label="关闭">✕</button>
           </div>
         </div>
         <div class="modal-body">
           <h3 class="section-title">消耗品与补给</h3>
           <div id="shop-consumables" class="shop-grid"></div>
-          <h3 class="section-title">道具时长升级（每级 +2 秒，共 6 级：Lv.0 → Lv.5）</h3>
+          <h3 class="section-title">道具时长升级（每级 +2 秒，Lv.0 → Lv.5）</h3>
           <div id="shop-upgrades" class="shop-list"></div>
         </div>
       </div>
@@ -124,15 +168,16 @@
       <div class="modal-card">
         <div class="modal-header">
           <h2>🎯 任务与分数倍率</h2>
-          <button class="btn-close" data-close-modal="modal-missions">✕</button>
+          <button class="btn-close" data-close-modal="modal-missions" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="mission-banner">
-            <div>
+            <div class="mission-stat">
               <div class="mission-banner-label">当前基础倍率</div>
               <div class="mission-banner-val" id="missions-mult">x1</div>
             </div>
-            <div>
+            <div class="mission-banner-divider" aria-hidden="true"></div>
+            <div class="mission-stat">
               <div class="mission-banner-label">当前任务组</div>
               <div class="mission-banner-val" id="missions-set">第 1 组</div>
             </div>
@@ -147,10 +192,13 @@
     <div id="modal-characters" class="modal hidden" role="dialog" aria-modal="true" aria-label="角色仓库">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>🏃 原创角色仓库</h2>
+          <h2>🏃 街头跑者仓库</h2>
           <div class="modal-currency">
-            <span class="hud-pill hud-coin-pill"><span class="icon-coin">●</span> <span id="chars-coins">0</span></span>
-            <button class="btn-close" data-close-modal="modal-characters">✕</button>
+            <span class="arcade-pill pill-coin modal-coin-pill">
+              <span class="coin-emblem" aria-hidden="true">★</span>
+              <span id="chars-coins">0</span>
+            </span>
+            <button class="btn-close" data-close-modal="modal-characters" aria-label="关闭">✕</button>
           </div>
         </div>
         <div class="modal-body">
@@ -163,19 +211,19 @@
     <div id="modal-controls" class="modal hidden" role="dialog" aria-modal="true" aria-label="键位与触控说明">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>⌨ 键盘与触屏操作说明</h2>
-          <button class="btn-close" data-close-modal="modal-controls">✕</button>
+          <h2>⌨ 键盘与触屏操作</h2>
+          <button class="btn-close" data-close-modal="modal-controls" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="controls-table">
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> / 左右滑</span><span>快速换道（边道外撞算绊倒）</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> / 上滑</span><span>跳跃（0.2s 预输入缓冲）</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>↓</kbd> / <kbd>S</kbd> / <kbd>Shift</kbd> / 下滑</span><span>滑铲 / 空中立即下砸并接滑铲</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>E</kbd> / 双击 <kbd>Space</kbd> / 双击屏幕</span><span>激活防撞滑板（30s，抵挡 1 次致命撞击）</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>P</kbd> / <kbd>Esc</kbd> / 右上角按钮</span><span>暂停 / 继续游戏</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>R</kbd></span><span>快速重开当前局</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>M</kbd></span><span>静音切换</span></div>
-            <div class="ctrl-row"><span class="ctrl-keys"><kbd>Enter</kbd></span><span>开始游戏 / 菜单确认 / 再来一局</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> / 左右滑</span><span class="ctrl-desc">快速换道（边道外撞算绊倒）</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> / 上滑</span><span class="ctrl-desc">跳跃（0.2s 预输入缓冲）</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>↓</kbd> / <kbd>S</kbd> / <kbd>Shift</kbd> / 下滑</span><span class="ctrl-desc">滑铲 / 空中立即下砸并接滑铲</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>E</kbd> / 双击 <kbd>Space</kbd> / 双击屏幕</span><span class="ctrl-desc">激活防撞滑板（30s，抵挡 1 次撞击）</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>P</kbd> / <kbd>Esc</kbd> / 左上角按钮</span><span class="ctrl-desc">暂停 / 继续游戏</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>R</kbd></span><span class="ctrl-desc">快速重开当前局</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>M</kbd></span><span class="ctrl-desc">静音切换</span></div>
+            <div class="ctrl-row"><span class="ctrl-keys"><kbd>Enter</kbd></span><span class="ctrl-desc">开始游戏 / 菜单确认 / 再来一局</span></div>
           </div>
           <p class="modal-tip">触屏滑动超过 30px 即刻响应无需抬手，桌面端也支持鼠标拖拽模拟手势。窗口切走或失焦会自动暂停。</p>
         </div>
@@ -187,7 +235,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <h2>⚙ 设置与存档管理</h2>
-          <button class="btn-close" data-close-modal="modal-settings">✕</button>
+          <button class="btn-close" data-close-modal="modal-settings" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="setting-row">
@@ -196,11 +244,11 @@
           </div>
           <div class="setting-row">
             <label for="set-music">背景音乐</label>
-            <input type="checkbox" id="set-music" checked />
+            <input type="checkbox" class="arcade-check" id="set-music" checked />
           </div>
           <div class="setting-row">
             <label for="set-sfx">游戏音效</label>
-            <input type="checkbox" id="set-sfx" checked />
+            <input type="checkbox" class="arcade-check" id="set-sfx" checked />
           </div>
           <div class="setting-row">
             <label for="set-quality">画质模式（阴影与分辨率）</label>
@@ -211,7 +259,7 @@
           </div>
           <div class="setting-row">
             <label for="set-fps">显示 FPS 帧率</label>
-            <input type="checkbox" id="set-fps" />
+            <input type="checkbox" class="arcade-check" id="set-fps" />
           </div>
 
           <hr class="modal-divider" />
@@ -219,14 +267,14 @@
           <div class="save-io-box">
             <textarea id="save-code-text" rows="3" placeholder="点击“导出并复制”生成存档码，或粘贴存档码后点击“导入”"></textarea>
             <div class="save-io-actions">
-              <button class="btn-secondary" id="btn-export-save">📤 导出并复制</button>
-              <button class="btn-secondary" id="btn-import-save">📥 导入存档码</button>
+              <button class="btn-arcade btn-blue btn-sm" id="btn-export-save">📤 导出并复制</button>
+              <button class="btn-arcade btn-amber btn-sm" id="btn-import-save">📥 导入存档码</button>
             </div>
           </div>
 
           <hr class="modal-divider" />
           <div class="danger-zone">
-            <button class="btn-danger" id="btn-reset-save">🗑 重置所有进度</button>
+            <button class="btn-arcade btn-red btn-sm" id="btn-reset-save">🗑 重置所有进度</button>
             <span id="reset-confirm-hint" class="hidden">再次点击确认清空全部存档！</span>
           </div>
         </div>
@@ -236,11 +284,15 @@
     <!-- Pause Overlay -->
     <div id="overlay-pause" class="overlay overlay-dim hidden">
       <div class="dialog-card">
-        <h2>⏸ 游戏已暂停</h2>
-        <div class="dialog-actions">
-          <button class="btn-primary" id="btn-resume">继续奔跑 <span class="key-badge">P</span></button>
-          <button class="btn-secondary" id="btn-pause-restart">重新开始 <span class="key-badge">R</span></button>
-          <button class="btn-secondary" id="btn-pause-menu">返回主菜单</button>
+        <div class="dialog-header">
+          <h2>⏸ 游戏已暂停</h2>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-actions">
+            <button class="btn-arcade btn-green" id="btn-resume">▶ 继续奔跑 <span class="key-badge">P</span></button>
+            <button class="btn-arcade btn-amber" id="btn-pause-restart">🔄 重新开始 <span class="key-badge">R</span></button>
+            <button class="btn-arcade btn-blue" id="btn-pause-menu">🏠 返回主菜单</button>
+          </div>
         </div>
       </div>
     </div>
@@ -248,14 +300,18 @@
     <!-- Revive Overlay -->
     <div id="overlay-revive" class="overlay overlay-dim hidden">
       <div class="dialog-card">
-        <h2>⚡ 紧急复活</h2>
-        <div class="revive-countdown" id="revive-countdown">5</div>
-        <p class="modal-tip">消耗钥匙立刻清除前方障碍并获得 2.5 秒无敌！</p>
-        <div class="dialog-actions">
-          <button class="btn-primary" id="btn-revive">
-            🔑 花费 <span id="revive-cost">1</span> 把钥匙复活（持有 <span id="revive-owned">0</span>）
-          </button>
-          <button class="btn-secondary" id="btn-skip-revive">放弃并结算</button>
+        <div class="dialog-header header-orange">
+          <h2>⚡ 紧急复活</h2>
+        </div>
+        <div class="dialog-body">
+          <div class="revive-countdown" id="revive-countdown">5</div>
+          <p class="modal-tip center-tip">消耗钥匙立刻清除前方障碍并获得 2.5 秒无敌！</p>
+          <div class="dialog-actions">
+            <button class="btn-arcade btn-green" id="btn-revive">
+              🔑 花费 <span id="revive-cost">1</span> 把钥匙复活（持有 <span id="revive-owned">0</span>）
+            </button>
+            <button class="btn-arcade btn-slate" id="btn-skip-revive">放弃并结算</button>
+          </div>
         </div>
       </div>
     </div>
@@ -263,31 +319,35 @@
     <!-- Game Over Overlay -->
     <div id="overlay-gameover" class="overlay overlay-dim hidden">
       <div class="dialog-card gameover-card">
-        <div id="gameover-new-record" class="new-record-badge hidden">🏆 新纪录！</div>
-        <h2>🏁 本局结算</h2>
-        <div class="stats-grid">
-          <div class="stat-box">
-            <span class="stat-label">本局得分</span>
-            <strong class="stat-value" id="go-score">0</strong>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">历史最高</span>
-            <strong class="stat-value" id="go-best">0</strong>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">本局金币</span>
-            <strong class="stat-value coin-text" id="go-coins">0</strong>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">奔跑距离</span>
-            <strong class="stat-value" id="go-distance">0m</strong>
-          </div>
+        <div class="dialog-header">
+          <h2>🏁 本局结算</h2>
         </div>
-        <div class="dialog-actions">
-          <button class="btn-primary" id="btn-retry">再来一局 <span class="key-badge">Enter</span></button>
-          <div class="dialog-row">
-            <button class="btn-secondary" id="btn-gameover-shop">🛒 商店升级</button>
-            <button class="btn-secondary" id="btn-gameover-menu">🏠 主菜单</button>
+        <div class="dialog-body">
+          <div id="gameover-new-record" class="new-record-badge hidden">🏆 新纪录！</div>
+          <div class="stats-grid">
+            <div class="stat-box stat-score">
+              <span class="stat-label">本局得分</span>
+              <strong class="stat-value" id="go-score">0</strong>
+            </div>
+            <div class="stat-box stat-best">
+              <span class="stat-label">历史最高</span>
+              <strong class="stat-value" id="go-best">0</strong>
+            </div>
+            <div class="stat-box stat-coin">
+              <span class="stat-label">本局金币</span>
+              <strong class="stat-value coin-text" id="go-coins">0</strong>
+            </div>
+            <div class="stat-box stat-dist">
+              <span class="stat-label">奔跑距离</span>
+              <strong class="stat-value" id="go-distance">0m</strong>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn-arcade btn-green" id="btn-retry">▶ 再来一局 <span class="key-badge">Enter</span></button>
+            <div class="dialog-row">
+              <button class="btn-arcade btn-amber btn-sm" id="btn-gameover-shop">🛒 商店升级</button>
+              <button class="btn-arcade btn-blue btn-sm" id="btn-gameover-menu">🏠 主菜单</button>
+            </div>
           </div>
         </div>
       </div>

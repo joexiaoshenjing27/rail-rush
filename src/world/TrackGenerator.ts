@@ -22,6 +22,8 @@ const POWERUP_TYPES: readonly PowerupPickupType[] = [
   'key',
 ];
 
+const TRACK_SEGMENTS = 4; // Subdivide 40m chunks into 4x10m segments so CurvedWorld bends smoothly
+
 export interface TrackChunk {
   index: number;
   zStart: number;
@@ -88,16 +90,18 @@ export class TrackGenerator {
     for (const c of chunk.coins) {
       this.pickups.releaseCoin(c);
     }
+    // IMPORTANT: disposeMaterialAndTextures MUST be false so shared MaterialLibrary
+    // materials & DynamicTextures are never destroyed on reset or chunk recycling!
     for (const p of chunk.powerups) {
-      p.root.dispose(false, true);
+      p.root.dispose(false, false);
     }
     for (const t of chunk.trains) {
-      t.root.dispose(false, true);
+      t.root.dispose(false, false);
     }
     for (const b of chunk.barriers) {
-      b.root.dispose(false, true);
+      b.root.dispose(false, false);
     }
-    chunk.root.dispose(false, true);
+    chunk.root.dispose(false, false);
   }
 
   spawnJetpackCoins(playerZ: number, durationSec: number, speed: number): void {
@@ -139,45 +143,134 @@ export class TrackGenerator {
   private _createChunkShell(chunkIdx: number, zStart: number): TransformNode {
     const root = new TransformNode(`chunk_${chunkIdx}`, this.scene);
     const len = CONFIG.CHUNK_LENGTH;
-    const midZ = zStart + len / 2;
+    const segLen = len / TRACK_SEGMENTS;
 
     const themeIdx = Math.floor(Math.max(0, zStart) / CONFIG.THEME_SWITCH_DISTANCE) % THEMES.length;
     const theme = THEMES[themeIdx];
 
-    // Roadbed
-    const ground = MeshBuilder.CreateBox(`gnd_${chunkIdx}`, { width: 11.2, height: 0.4, depth: len }, this.scene);
-    ground.position.set(0, -0.2, midZ);
-    ground.material = this.mats.getToon('#64748b', 0.08);
-    ground.receiveShadows = true;
-    ground.parent = root;
+    const roadMat = theme.hasTunnelArches ? this.mats.tunnelRoadbedMat : this.mats.roadbedMat;
+    const wallMat = theme.hasTunnelArches
+      ? this.mats.tunnelWallMat
+      : this.mats.wallMaterials[chunkIdx % this.mats.wallMaterials.length];
+    const copingMat = this.mats.getToon(theme.hasTunnelArches ? '#334155' : '#64748b', 0.06);
+    const steelMat = this.mats.getToon('#334155', 0.08);
+    const darkSteelMat = this.mats.getToon('#1e293b', 0.08);
+    const wireMat = this.mats.getToon('#475569', 0.06);
 
-    // Rails
-    const railMat = this.mats.getToon('#94a3b8', 0.14);
-    for (let l = 0; l < 3; l++) {
-      const lx = CONFIG.LANE_X[l];
-      const rL = MeshBuilder.CreateBox(`rL_${chunkIdx}_${l}`, { width: 0.12, height: 0.12, depth: len }, this.scene);
-      rL.position.set(lx - 0.58, 0.06, midZ);
-      rL.material = railMat;
-      rL.parent = root;
+    // Subdivided roadbed, rails, side walls & catenary wires (4x10m) for seamless CurvedWorld bending
+    for (let s = 0; s < TRACK_SEGMENTS; s++) {
+      const segMidZ = zStart + (s + 0.5) * segLen;
 
-      const rR = MeshBuilder.CreateBox(`rR_${chunkIdx}_${l}`, { width: 0.12, height: 0.12, depth: len }, this.scene);
-      rR.position.set(lx + 0.58, 0.06, midZ);
-      rR.material = railMat;
-      rR.parent = root;
+      // Textured ballast/gravel roadbed
+      const ground = MeshBuilder.CreateBox(
+        `gnd_${chunkIdx}_${s}`,
+        { width: 11.4, height: 0.4, depth: segLen + 0.04 },
+        this.scene
+      );
+      ground.position.set(0, -0.2, segMidZ);
+      ground.material = roadMat;
+      ground.receiveShadows = true;
+      ground.parent = root;
+
+      // Brushed steel rails (2 per lane)
+      for (let l = 0; l < 3; l++) {
+        const lx = CONFIG.LANE_X[l];
+        const rL = MeshBuilder.CreateBox(
+          `rL_${chunkIdx}_${s}_${l}`,
+          { width: 0.1, height: 0.13, depth: segLen + 0.04 },
+          this.scene
+        );
+        rL.position.set(lx - 0.58, 0.065, segMidZ);
+        rL.material = this.mats.railMat;
+        rL.parent = root;
+
+        const rR = MeshBuilder.CreateBox(
+          `rR_${chunkIdx}_${s}_${l}`,
+          { width: 0.1, height: 0.13, depth: segLen + 0.04 },
+          this.scene
+        );
+        rR.position.set(lx + 0.58, 0.065, segMidZ);
+        rR.material = this.mats.railMat;
+        rR.parent = root;
+      }
+
+      // Detailed brick/graffiti retaining side walls + top coping ledges
+      for (const side of [-1, 1]) {
+        const wx = side * 5.55;
+        const wall = MeshBuilder.CreateBox(
+          `w_${chunkIdx}_${s}_${side}`,
+          { width: 0.75, height: 4.4, depth: segLen + 0.04 },
+          this.scene
+        );
+        wall.position.set(wx, 2.2, segMidZ);
+        wall.material = wallMat;
+        wall.parent = root;
+
+        // Protruding concrete top trim ledge
+        const ledge = MeshBuilder.CreateBox(
+          `wCap_${chunkIdx}_${s}_${side}`,
+          { width: 0.96, height: 0.24, depth: segLen + 0.04 },
+          this.scene
+        );
+        ledge.position.set(wx, 4.48, segMidZ);
+        ledge.material = copingMat;
+        ledge.parent = root;
+      }
+
+      if (theme.hasTunnelArches) {
+        // Tunnel roof slab (subdivided)
+        const roof = MeshBuilder.CreateBox(
+          `tRoof_${chunkIdx}_${s}`,
+          { width: 12.2, height: 0.7, depth: segLen + 0.04 },
+          this.scene
+        );
+        roof.position.set(0, 6.95, segMidZ);
+        roof.material = darkSteelMat;
+        roof.parent = root;
+
+        // Upper chamfered tunnel haunches
+        for (const side of [-1, 1]) {
+          const haunch = MeshBuilder.CreateBox(
+            `tH_${chunkIdx}_${s}_${side}`,
+            { width: 1.4, height: 2.4, depth: segLen + 0.04 },
+            this.scene
+          );
+          haunch.position.set(side * 5.3, 5.65, segMidZ);
+          haunch.rotation.z = side * 0.34;
+          haunch.material = steelMat;
+          haunch.parent = root;
+        }
+      } else {
+        // Overhead longitudinal catenary power wires above the 3 lanes
+        for (let l = 0; l < 3; l++) {
+          const wire = MeshBuilder.CreateBox(
+            `wire_${chunkIdx}_${s}_${l}`,
+            { width: 0.045, height: 0.045, depth: segLen + 0.04 },
+            this.scene
+          );
+          wire.position.set(CONFIG.LANE_X[l], 6.9, segMidZ);
+          wire.material = wireMat;
+          wire.parent = root;
+        }
+      }
     }
 
-    // Thin-instanced sleepers across all 3 tracks
-    const sleeperBase = MeshBuilder.CreateBox(`sl_${chunkIdx}`, { width: 1.75, height: 0.08, depth: 0.34 }, this.scene);
-    sleeperBase.material = this.mats.getToon('#5c4033', 0.08);
+    // Thin-instanced weathered wood sleepers across all 3 tracks
+    const sleeperBase = MeshBuilder.CreateBox(
+      `sl_${chunkIdx}`,
+      { width: 1.78, height: 0.08, depth: 0.32 },
+      this.scene
+    );
+    sleeperBase.material = this.mats.sleeperMat;
     sleeperBase.parent = root;
-    const rows = Math.floor(len / 2.5);
+    const rows = Math.floor(len / 2.0);
     const matrices = new Float32Array(rows * 3 * 16);
     const tmpMat = new Matrix();
     const tmpPos = new Vector3();
     let ptr = 0;
     for (let l = 0; l < 3; l++) {
       for (let r = 0; r < rows; r++) {
-        tmpPos.set(CONFIG.LANE_X[l], 0.03, zStart + 1.2 + r * 2.5);
+        tmpPos.set(CONFIG.LANE_X[l], 0.035, zStart + 1.0 + r * 2.0);
         Matrix.TranslationToRef(tmpPos.x, tmpPos.y, tmpPos.z, tmpMat);
         tmpMat.copyToArray(matrices, ptr);
         ptr += 16;
@@ -185,71 +278,289 @@ export class TrackGenerator {
     }
     sleeperBase.thinInstanceSetBuffer('matrix', matrices, 16);
 
-    // Side graffiti walls
-    const wallMat = this.mats.wallMaterials[chunkIdx % this.mats.wallMaterials.length];
-    const wallL = MeshBuilder.CreateBox(`wL_${chunkIdx}`, { width: 0.8, height: 4.5, depth: len }, this.scene);
-    wallL.position.set(-5.4, 2.25, midZ);
-    wallL.material = wallMat;
-    wallL.parent = root;
-
-    const wallR = MeshBuilder.CreateBox(`wR_${chunkIdx}`, { width: 0.8, height: 4.5, depth: len }, this.scene);
-    wallR.position.set(5.4, 2.25, midZ);
-    wallR.material = wallMat;
-    wallR.parent = root;
-
-    // Overhead gantries / Tunnel arches
-    const darkMat = this.mats.getToon('#1e293b', 0.1);
+    // Theme-specific overhead structures & side environments
     if (theme.hasTunnelArches) {
-      const roof = MeshBuilder.CreateBox(`tRoof_${chunkIdx}`, { width: 11.8, height: 0.8, depth: len }, this.scene);
-      roof.position.set(0, 6.8, midZ);
-      roof.material = darkMat;
-      roof.parent = root;
-
-      const stripMat = this.mats.createGlow(theme.accentColor);
-      for (const lz of [zStart + 10, zStart + 30]) {
-        const strip = MeshBuilder.CreateBox(`tLight_${chunkIdx}_${lz}`, { width: 8.2, height: 0.2, depth: 0.4 }, this.scene);
-        strip.position.set(0, 6.3, lz);
-        strip.material = stripMat;
-        strip.parent = root;
-      }
+      this._buildTunnelDetails(root, chunkIdx, zStart, theme.accentColor, darkSteelMat);
     } else {
-      for (const lz of [zStart + 12, zStart + 32]) {
-        const pL = MeshBuilder.CreateCylinder(`pL_${chunkIdx}_${lz}`, { diameter: 0.24, height: 7.4, tessellation: 6 }, this.scene);
-        pL.position.set(-4.9, 3.7, lz);
-        pL.material = darkMat;
-        pL.parent = root;
-
-        const pR = MeshBuilder.CreateCylinder(`pR_${chunkIdx}_${lz}`, { diameter: 0.24, height: 7.4, tessellation: 6 }, this.scene);
-        pR.position.set(4.9, 3.7, lz);
-        pR.material = darkMat;
-        pR.parent = root;
-
-        const cross = MeshBuilder.CreateBox(`pC_${chunkIdx}_${lz}`, { width: 10.0, height: 0.2, depth: 0.2 }, this.scene);
-        cross.position.set(0, 7.3, lz);
-        cross.material = darkMat;
-        cross.parent = root;
-      }
-
-      // Theme side architecture (city towers or stacked harbor containers)
-      for (let i = 0; i < 3; i++) {
-        const bz = zStart + 7 + i * 13;
-        for (const side of [-1, 1]) {
-          const isHarbor = theme.id === 'harbor';
-          const h = isHarbor
-            ? 3.2 + ((chunkIdx + i) % 3) * 2.6
-            : 8 + ((chunkIdx * 5 + i * 3 + (side > 0 ? 2 : 0)) % 10);
-          const w = isHarbor ? 4.2 : 5.2;
-          const d = isHarbor ? 10.5 : 10.0;
-          const colorHex = theme.buildingColors[(chunkIdx + i + (side > 0 ? 1 : 0)) % theme.buildingColors.length];
-          const bldg = MeshBuilder.CreateBox(`bldg_${chunkIdx}_${i}_${side}`, { width: w, height: h, depth: d }, this.scene);
-          bldg.position.set(side * (8.6 + w * 0.45), h / 2 - 0.2, bz);
-          bldg.material = this.mats.getToon(colorHex, 0.1);
-          bldg.parent = root;
-        }
+      this._buildOverheadTrusses(root, chunkIdx, zStart, steelMat, darkSteelMat);
+      if (theme.id === 'harbor') {
+        this._buildHarborScenery(root, chunkIdx, zStart, steelMat);
+      } else {
+        this._buildCityScenery(root, chunkIdx, zStart, steelMat);
       }
     }
 
     return root;
+  }
+
+  private _buildTunnelDetails(
+    root: TransformNode,
+    chunkIdx: number,
+    zStart: number,
+    accentHex: string,
+    ribMat: ReturnType<MaterialLibrary['getToon']>
+  ): void {
+    const cyanGlow = this.mats.createGlow(accentHex);
+    const magentaGlow = this.mats.createGlow('#f472b6');
+
+    for (let i = 0; i < 4; i++) {
+      const lz = zStart + 5 + i * 10;
+      // Heavy concrete arch rib
+      const topRib = MeshBuilder.CreateBox(`tRibT_${chunkIdx}_${i}`, { width: 10.6, height: 0.45, depth: 0.55 }, this.scene);
+      topRib.position.set(0, 6.45, lz);
+      topRib.material = ribMat;
+      topRib.parent = root;
+
+      for (const side of [-1, 1]) {
+        const sideRib = MeshBuilder.CreateBox(`tRibS_${chunkIdx}_${i}_${side}`, { width: 0.45, height: 6.6, depth: 0.55 }, this.scene);
+        sideRib.position.set(side * 5.05, 3.3, lz);
+        sideRib.material = ribMat;
+        sideRib.parent = root;
+      }
+
+      // Glowing neon ceiling light bar (alternating cyan & magenta accents)
+      const strip = MeshBuilder.CreateBox(`tLight_${chunkIdx}_${i}`, { width: 7.4, height: 0.16, depth: 0.34 }, this.scene);
+      strip.position.set(0, 6.18, lz);
+      strip.material = i % 2 === 0 ? cyanGlow : magentaGlow;
+      strip.parent = root;
+    }
+  }
+
+  private _buildOverheadTrusses(
+    root: TransformNode,
+    chunkIdx: number,
+    zStart: number,
+    steelMat: ReturnType<MaterialLibrary['getToon']>,
+    darkSteelMat: ReturnType<MaterialLibrary['getToon']>
+  ): void {
+    const insulatorMat = this.mats.getToon('#cbd5e1', 0.1);
+
+    for (const lz of [zStart + 10, zStart + 30]) {
+      // Side steel H-beam stanchions
+      for (const side of [-1, 1]) {
+        const px = side * 5.05;
+        const post = MeshBuilder.CreateBox(`p_${chunkIdx}_${lz}_${side}`, { width: 0.26, height: 7.6, depth: 0.26 }, this.scene);
+        post.position.set(px, 3.8, lz);
+        post.material = darkSteelMat;
+        post.parent = root;
+
+        // Concrete footing block
+        const foot = MeshBuilder.CreateBox(`pf_${chunkIdx}_${lz}_${side}`, { width: 0.48, height: 0.6, depth: 0.48 }, this.scene);
+        foot.position.set(px, 0.3, lz);
+        foot.material = steelMat;
+        foot.parent = root;
+      }
+
+      // Upper & lower horizontal truss chords
+      const topChord = MeshBuilder.CreateBox(`tC_${chunkIdx}_${lz}`, { width: 10.4, height: 0.18, depth: 0.22 }, this.scene);
+      topChord.position.set(0, 7.55, lz);
+      topChord.material = darkSteelMat;
+      topChord.parent = root;
+
+      const botChord = MeshBuilder.CreateBox(`bC_${chunkIdx}_${lz}`, { width: 10.2, height: 0.16, depth: 0.2 }, this.scene);
+      botChord.position.set(0, 6.95, lz);
+      botChord.material = steelMat;
+      botChord.parent = root;
+
+      // Diagonal truss cross-bracing across the span
+      for (let d = -4; d <= 4; d += 2) {
+        const diag = MeshBuilder.CreateBox(`dg_${chunkIdx}_${lz}_${d}`, { width: 0.08, height: 0.85, depth: 0.1 }, this.scene);
+        diag.position.set(d, 7.25, lz);
+        diag.rotation.z = d % 4 === 0 ? 0.72 : -0.72;
+        diag.material = steelMat;
+        diag.parent = root;
+      }
+
+      // Insulator drops above each lane
+      for (let l = 0; l < 3; l++) {
+        const ins = MeshBuilder.CreateCylinder(
+          `ins_${chunkIdx}_${lz}_${l}`,
+          { diameter: 0.14, height: 0.26, tessellation: 6 },
+          this.scene
+        );
+        ins.position.set(CONFIG.LANE_X[l], 6.84, lz);
+        ins.material = insulatorMat;
+        ins.parent = root;
+      }
+    }
+  }
+
+  private _buildCityScenery(
+    root: TransformNode,
+    chunkIdx: number,
+    zStart: number,
+    steelMat: ReturnType<MaterialLibrary['getToon']>
+  ): void {
+    const roofMat = this.mats.getToon('#475569', 0.06);
+    const acMat = this.mats.getToon('#94a3b8', 0.08);
+    const trunkMat = this.mats.getToon('#6b4423', 0.06);
+    const leafMats = [
+      this.mats.getToon('#16a34a', 0.1),
+      this.mats.getToon('#22c55e', 0.1),
+      this.mats.getToon('#15803d', 0.08),
+    ];
+    const awningMats = [
+      this.mats.getToon('#dc2626', 0.12),
+      this.mats.getToon('#2563eb', 0.12),
+      this.mats.getToon('#f59e0b', 0.12),
+    ];
+
+    // Periodic elevated station platform & signpost on one side every 3 chunks
+    const hasPlatform = chunkIdx > 0 && chunkIdx % 3 === 1;
+    const platSide = chunkIdx % 2 === 0 ? 1 : -1;
+    if (hasPlatform) {
+      const px = platSide * 7.6;
+      const pz = zStart + 20;
+      const deck = MeshBuilder.CreateBox(`plat_${chunkIdx}`, { width: 3.4, height: 1.4, depth: 26 }, this.scene);
+      deck.position.set(px, 0.7, pz);
+      deck.material = this.mats.platformMat;
+      deck.parent = root;
+
+      // Canopy shelter roof + steel posts
+      const canopy = MeshBuilder.CreateBox(`can_${chunkIdx}`, { width: 3.6, height: 0.24, depth: 18 }, this.scene);
+      canopy.position.set(px, 4.9, pz);
+      canopy.material = this.mats.getToon('#1d4ed8', 0.1);
+      canopy.parent = root;
+
+      for (const dz of [-7, 0, 7]) {
+        const col = MeshBuilder.CreateCylinder(`pCol_${chunkIdx}_${dz}`, { diameter: 0.22, height: 3.5, tessellation: 6 }, this.scene);
+        col.position.set(px + platSide * 0.4, 3.15, pz + dz);
+        col.material = steelMat;
+        col.parent = root;
+      }
+
+      // Station signpost
+      const signPost = MeshBuilder.CreateBox(`sSign_${chunkIdx}`, { width: 0.18, height: 0.72, depth: 3.4 }, this.scene);
+      signPost.position.set(px - platSide * 1.4, 4.2, pz - 8);
+      signPost.material = this.mats.createGlow('#38bdf8');
+      signPost.parent = root;
+    }
+
+    // Multi-story sunlit city buildings & embankment trees
+    for (let i = 0; i < 3; i++) {
+      const bz = zStart + 6.5 + i * 13.2;
+      for (const side of [-1, 1]) {
+        if (hasPlatform && side === platSide && i === 1) continue;
+
+        const seed = chunkIdx * 7 + i * 3 + (side > 0 ? 2 : 0);
+        const h = 10 + (seed % 5) * 2.8;
+        const w = 5.4 + (seed % 2) * 1.1;
+        const d = 9.6;
+        const bx = side * (9.2 + w * 0.46);
+
+        const bldg = MeshBuilder.CreateBox(`bldg_${chunkIdx}_${i}_${side}`, { width: w, height: h, depth: d }, this.scene);
+        bldg.position.set(bx, h / 2 - 0.2, bz);
+        bldg.material = this.mats.buildingMaterials[seed % this.mats.buildingMaterials.length];
+        bldg.parent = root;
+
+        // Rooftop parapet ledge
+        const parapet = MeshBuilder.CreateBox(`par_${chunkIdx}_${i}_${side}`, { width: w + 0.35, height: 0.45, depth: d + 0.35 }, this.scene);
+        parapet.position.set(bx, h - 0.05, bz);
+        parapet.material = roofMat;
+        parapet.parent = root;
+
+        // Rooftop AC unit
+        const ac = MeshBuilder.CreateBox(`ac_${chunkIdx}_${i}_${side}`, { width: 1.4, height: 0.9, depth: 1.6 }, this.scene);
+        ac.position.set(bx - side * 0.8, h + 0.55, bz + (i % 2 === 0 ? -1.5 : 1.5));
+        ac.material = acMat;
+        ac.parent = root;
+
+        // Colorful street-facing awning
+        const awning = MeshBuilder.CreateBox(`awn_${chunkIdx}_${i}_${side}`, { width: 1.1, height: 0.24, depth: 4.8 }, this.scene);
+        awning.position.set(bx - side * (w * 0.5 + 0.35), 4.8, bz);
+        awning.rotation.z = side * 0.25;
+        awning.material = awningMats[seed % awningMats.length];
+        awning.parent = root;
+
+        // Stylized embankment tree nestled along the wall top
+        if ((chunkIdx + i + (side > 0 ? 1 : 0)) % 2 === 0) {
+          const tx = side * 6.55;
+          const tz = bz + 5.6;
+          const trunk = MeshBuilder.CreateCylinder(
+            `trk_${chunkIdx}_${i}_${side}`,
+            { diameterTop: 0.22, diameterBottom: 0.36, height: 2.2, tessellation: 6 },
+            this.scene
+          );
+          trunk.position.set(tx, 4.6, tz);
+          trunk.material = trunkMat;
+          trunk.parent = root;
+
+          const crown = MeshBuilder.CreateSphere(
+            `crn_${chunkIdx}_${i}_${side}`,
+            { diameter: 2.35, segments: 6 },
+            this.scene
+          );
+          crown.position.set(tx, 6.2, tz);
+          crown.scaling.set(1.05, 0.9, 1.05);
+          crown.material = leafMats[seed % leafMats.length];
+          crown.parent = root;
+
+          const bush = MeshBuilder.CreateSphere(
+            `bsh_${chunkIdx}_${i}_${side}`,
+            { diameter: 1.5, segments: 6 },
+            this.scene
+          );
+          bush.position.set(tx + side * 0.55, 5.5, tz - 0.7);
+          bush.material = leafMats[(seed + 1) % leafMats.length];
+          bush.parent = root;
+        }
+      }
+    }
+  }
+
+  private _buildHarborScenery(
+    root: TransformNode,
+    chunkIdx: number,
+    zStart: number,
+    steelMat: ReturnType<MaterialLibrary['getToon']>
+  ): void {
+    const craneMat = this.mats.getToon('#f59e0b', 0.12);
+    const craneAccent = this.mats.getToon('#dc2626', 0.12);
+
+    // Stacked ribbed shipping containers along both flanks
+    for (let i = 0; i < 3; i++) {
+      const bz = zStart + 6.5 + i * 13.0;
+      for (const side of [-1, 1]) {
+        const seed = chunkIdx * 5 + i * 3 + (side > 0 ? 1 : 0);
+        const stackCount = 1 + (seed % 3);
+        const cx = side * 8.6;
+        for (let lv = 0; lv < stackCount; lv++) {
+          const cont = MeshBuilder.CreateBox(
+            `cnt_${chunkIdx}_${i}_${side}_${lv}`,
+            { width: 3.6, height: 2.8, depth: 10.6 },
+            this.scene
+          );
+          cont.position.set(cx, 1.4 + lv * 2.84, bz);
+          cont.material = this.mats.containerMaterials[(seed + lv) % this.mats.containerMaterials.length];
+          cont.parent = root;
+        }
+      }
+    }
+
+    // Towering harbor gantry crane spanning overhead every 2 chunks
+    if (chunkIdx % 2 === 0) {
+      const cz = zStart + 20;
+      for (const side of [-1, 1]) {
+        const leg = MeshBuilder.CreateBox(`cLeg_${chunkIdx}_${side}`, { width: 0.75, height: 15.5, depth: 0.75 }, this.scene);
+        leg.position.set(side * 10.6, 7.75, cz);
+        leg.material = craneMat;
+        leg.parent = root;
+      }
+      const boom = MeshBuilder.CreateBox(`cBm_${chunkIdx}`, { width: 24.5, height: 1.05, depth: 1.1 }, this.scene);
+      boom.position.set(0, 15.2, cz);
+      boom.material = craneMat;
+      boom.parent = root;
+
+      const trolley = MeshBuilder.CreateBox(`cTr_${chunkIdx}`, { width: 2.2, height: 0.9, depth: 1.5 }, this.scene);
+      trolley.position.set((chunkIdx % 4 === 0 ? -1 : 1) * 3.5, 14.3, cz);
+      trolley.material = craneAccent;
+      trolley.parent = root;
+
+      const cab = MeshBuilder.CreateBox(`cCb_${chunkIdx}`, { width: 1.4, height: 1.2, depth: 1.4 }, this.scene);
+      cab.position.set(8.6, 13.8, cz);
+      cab.material = steelMat;
+      cab.parent = root;
+    }
   }
 
   private _spawnChunk(isIntroSafe: boolean): void {

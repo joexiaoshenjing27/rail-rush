@@ -112,6 +112,14 @@ export class PlayerEntity {
     this.chaser.resetIntro();
     this.rig.root.setEnabled(true);
     this.rig.root.position.set(this.x, this.y, this.z);
+    this.chaser.root.position.set(this.x, 0, this.z - 2.2);
+  }
+
+  updateIdle(dt: number): void {
+    this.rig.root.setEnabled(true);
+    this.rig.root.position.set(this.x, this.y, this.z);
+    this.rig.updateIdle(dt);
+    this.chaser.update(dt, 0, this.x, this.y, this.z, false);
   }
 
   handleAction(action: GameplayAction, cb: PlayerCallbacks = {}): boolean {

@@ -48,16 +48,8 @@ export class PickupFactory {
     this.scene = scene;
     this.mats = mats;
 
-    // Master coin mesh (no outline for instanced performance)
-    this.coinMaster = MeshBuilder.CreateCylinder(
-      'coinMaster',
-      { diameter: 0.84, height: 0.14, tessellation: 14 },
-      scene
-    );
-    this.coinMaster.rotation.x = Math.PI / 2;
-    this.coinMaster.bakeCurrentTransformIntoVertices();
-    this.coinMaster.material = mats.getToon('#ffd13b', 0.35);
-    this.coinMaster.isVisible = false;
+    // Detailed embossed gold coin merged into a single master mesh for fast pooled instancing
+    this.coinMaster = this._createCoinMaster();
 
     this.coinPool = new ObjectPool<InstancedMesh>(
       () => this.coinMaster.createInstance(`coin_${this.counter++}`),
@@ -70,6 +62,63 @@ export class PickupFactory {
     );
 
     this.burstSystem = this._createBurstParticles();
+  }
+
+  private _createCoinMaster(): Mesh {
+    const parts: Mesh[] = [];
+
+    // Main thick coin disc (standing upright facing +/-Z)
+    const disc = MeshBuilder.CreateCylinder(
+      'coinDisc',
+      { diameter: 0.78, height: 0.14, tessellation: 18 },
+      this.scene
+    );
+    disc.rotation.x = Math.PI / 2;
+    parts.push(disc);
+
+    // Embossed raised rim torus around outer edge
+    const rim = MeshBuilder.CreateTorus(
+      'coinRim',
+      { diameter: 0.78, thickness: 0.12, tessellation: 18 },
+      this.scene
+    );
+    rim.rotation.x = Math.PI / 2;
+    parts.push(rim);
+
+    // Embossed inner star/bolt diamond badge on both faces
+    for (const faceZ of [-0.075, 0.075]) {
+      const starV = MeshBuilder.CreateBox(
+        `coinStarV_${faceZ}`,
+        { width: 0.15, height: 0.42, depth: 0.05 },
+        this.scene
+      );
+      starV.position.z = faceZ;
+      parts.push(starV);
+
+      const starH = MeshBuilder.CreateBox(
+        `coinStarH_${faceZ}`,
+        { width: 0.42, height: 0.15, depth: 0.05 },
+        this.scene
+      );
+      starH.position.z = faceZ;
+      parts.push(starH);
+
+      const starD = MeshBuilder.CreateBox(
+        `coinStarD_${faceZ}`,
+        { width: 0.24, height: 0.24, depth: 0.055 },
+        this.scene
+      );
+      starD.position.z = faceZ;
+      starD.rotation.z = Math.PI / 4;
+      parts.push(starD);
+    }
+
+    const merged = Mesh.MergeMeshes(parts, true, true, undefined, false, false);
+    const master = merged ?? disc;
+    master.name = 'coinMaster';
+    master.material = this.mats.getToon('#fbbf24', 0.36);
+    master.isVisible = false;
+    return master;
   }
 
   private _createBurstParticles(): ParticleSystem {
@@ -127,82 +176,380 @@ export class PickupFactory {
     root.position.set(x, y, z);
 
     if (type === 'magnet') {
-      const red = this.mats.getToon('#ef4444', 0.25);
-      const silver = this.mats.getToon('#e2e8f0', 0.2);
-      const l = MeshBuilder.CreateBox(`mL_${id}`, { width: 0.22, height: 0.65, depth: 0.22 }, this.scene);
-      l.position.set(-0.28, 0.1, 0);
-      l.material = red;
-      l.parent = root;
-      const r = MeshBuilder.CreateBox(`mR_${id}`, { width: 0.22, height: 0.65, depth: 0.22 }, this.scene);
-      r.position.set(0.28, 0.1, 0);
-      r.material = red;
-      r.parent = root;
-      const b = MeshBuilder.CreateBox(`mB_${id}`, { width: 0.78, height: 0.22, depth: 0.22 }, this.scene);
-      b.position.set(0, -0.22, 0);
-      b.material = red;
-      b.parent = root;
-      const t1 = MeshBuilder.CreateBox(`mT1_${id}`, { width: 0.24, height: 0.18, depth: 0.24 }, this.scene);
-      t1.position.set(-0.28, 0.46, 0);
-      t1.material = silver;
-      t1.parent = root;
-      const t2 = MeshBuilder.CreateBox(`mT2_${id}`, { width: 0.24, height: 0.18, depth: 0.24 }, this.scene);
-      t2.position.set(0.28, 0.46, 0);
-      t2.material = silver;
-      t2.parent = root;
+      // Curved Horseshoe Magnet with glowing electric pole tips
+      const red = this.mats.getToon('#ef4444', 0.26);
+      const silver = this.mats.getToon('#e2e8f0', 0.22);
+      const spark = this.mats.createGlow('#38bdf8');
+
+      // Curved bottom U-arch built from 5 rounded segments
+      const archSegs = 7;
+      for (let i = 0; i < archSegs; i++) {
+        const a = Math.PI + (i / (archSegs - 1)) * Math.PI;
+        const seg = MeshBuilder.CreateSphere(
+          `mArch_${id}_${i}`,
+          { diameter: 0.24, segments: 10 },
+          this.scene
+        );
+        seg.position.set(Math.cos(a) * 0.3, Math.sin(a) * 0.28 - 0.08, 0);
+        seg.material = red;
+        seg.parent = root;
+      }
+
+      for (const side of [-1, 1]) {
+        const arm = MeshBuilder.CreateCylinder(
+          `mArm_${id}_${side}`,
+          { diameter: 0.23, height: 0.44, tessellation: 12 },
+          this.scene
+        );
+        arm.position.set(side * 0.3, 0.14, 0);
+        arm.material = red;
+        arm.parent = root;
+        applyToonOutline(arm, 0.02);
+
+        const tip = MeshBuilder.CreateCylinder(
+          `mTip_${id}_${side}`,
+          { diameter: 0.24, height: 0.16, tessellation: 12 },
+          this.scene
+        );
+        tip.position.set(side * 0.3, 0.42, 0);
+        tip.material = silver;
+        tip.parent = root;
+
+        const glowCap = MeshBuilder.CreateSphere(
+          `mGlow_${id}_${side}`,
+          { diameter: 0.18, segments: 8 },
+          this.scene
+        );
+        glowCap.position.set(side * 0.3, 0.53, 0);
+        glowCap.material = spark;
+        glowCap.parent = root;
+      }
     } else if (type === 'jetpack') {
-      const mat = this.mats.getToon('#f97316', 0.3);
-      const l = MeshBuilder.CreateCylinder(`jpL_${id}`, { diameter: 0.34, height: 0.76, tessellation: 10 }, this.scene);
-      l.position.x = -0.22;
-      l.material = mat;
-      l.parent = root;
-      const r = MeshBuilder.CreateCylinder(`jpR_${id}`, { diameter: 0.34, height: 0.76, tessellation: 10 }, this.scene);
-      r.position.x = 0.22;
-      r.material = mat;
-      r.parent = root;
+      // Twin-Nozzle Jetpack with harness & glowing thruster cores
+      const orange = this.mats.getToon('#f97316', 0.28);
+      const dark = this.mats.getToon('#1e293b', 0.14);
+      const metal = this.mats.getToon('#cbd5e1', 0.2);
+      const flame = this.mats.createGlow('#38bdf8');
+
+      const bridge = MeshBuilder.CreateBox(
+        `jpBr_${id}`,
+        { width: 0.42, height: 0.24, depth: 0.16 },
+        this.scene
+      );
+      bridge.material = metal;
+      bridge.parent = root;
+
+      for (const side of [-1, 1]) {
+        const tank = MeshBuilder.CreateCapsule(
+          `jpT_${id}_${side}`,
+          { height: 0.72, radius: 0.15, tessellation: 12 },
+          this.scene
+        );
+        tank.position.x = side * 0.22;
+        tank.material = orange;
+        tank.parent = root;
+        applyToonOutline(tank, 0.022);
+
+        const strap = MeshBuilder.CreateTorus(
+          `jpS_${id}_${side}`,
+          { diameter: 0.31, thickness: 0.045, tessellation: 12 },
+          this.scene
+        );
+        strap.position.set(side * 0.22, 0.05, 0);
+        strap.material = dark;
+        strap.parent = root;
+
+        const nozzle = MeshBuilder.CreateCylinder(
+          `jpN_${id}_${side}`,
+          { diameterTop: 0.15, diameterBottom: 0.23, height: 0.18, tessellation: 10 },
+          this.scene
+        );
+        nozzle.position.set(side * 0.22, -0.39, 0);
+        nozzle.material = dark;
+        nozzle.parent = root;
+
+        const core = MeshBuilder.CreateSphere(
+          `jpC_${id}_${side}`,
+          { diameter: 0.16, segments: 8 },
+          this.scene
+        );
+        core.position.set(side * 0.22, -0.48, 0);
+        core.material = flame;
+        core.parent = root;
+      }
     } else if (type === 'sneakers') {
-      const sole = MeshBuilder.CreateBox(`snS_${id}`, { width: 0.45, height: 0.22, depth: 0.78 }, this.scene);
+      // Winged Super Sneakers
+      const green = this.mats.getToon('#22c55e', 0.28);
+      const white = this.mats.getToon('#f8fafc', 0.2);
+      const wingGold = this.mats.getToon('#fef08a', 0.38);
+      const glow = this.mats.createGlow('#4ade80');
+
+      const sole = MeshBuilder.CreateCapsule(
+        `snSole_${id}`,
+        { height: 0.86, radius: 0.22, tessellation: 12 },
+        this.scene
+      );
+      sole.rotation.x = Math.PI / 2;
+      sole.scaling.set(1.05, 1, 0.45);
       sole.position.y = -0.18;
-      sole.material = this.mats.getToon('#ffffff', 0.2);
+      sole.material = white;
       sole.parent = root;
-      const upper = MeshBuilder.CreateBox(`snU_${id}`, { width: 0.42, height: 0.36, depth: 0.56 }, this.scene);
-      upper.position.set(0, 0.08, -0.06);
-      upper.material = this.mats.getToon('#22c55e', 0.28);
+      applyToonOutline(sole, 0.022);
+
+      const soleGlow = MeshBuilder.CreateCapsule(
+        `snGlow_${id}`,
+        { height: 0.9, radius: 0.24, tessellation: 10 },
+        this.scene
+      );
+      soleGlow.rotation.x = Math.PI / 2;
+      soleGlow.scaling.set(1.06, 1, 0.24);
+      soleGlow.position.y = -0.25;
+      soleGlow.material = glow;
+      soleGlow.parent = root;
+
+      const upper = MeshBuilder.CreateSphere(
+        `snUp_${id}`,
+        { diameterX: 0.44, diameterY: 0.38, diameterZ: 0.74, segments: 12 },
+        this.scene
+      );
+      upper.position.set(0, 0.04, -0.04);
+      upper.material = green;
       upper.parent = root;
-      applyToonOutline(upper, 0.025);
+      applyToonOutline(upper, 0.024);
+
+      const cuff = MeshBuilder.CreateCylinder(
+        `snCuff_${id}`,
+        { diameter: 0.34, height: 0.22, tessellation: 12 },
+        this.scene
+      );
+      cuff.position.set(0, 0.24, -0.16);
+      cuff.material = white;
+      cuff.parent = root;
+
+      // Stylized wings on both sides
+      for (const side of [-1, 1]) {
+        const wing1 = MeshBuilder.CreateBox(
+          `snW1_${id}_${side}`,
+          { width: 0.05, height: 0.2, depth: 0.44 },
+          this.scene
+        );
+        wing1.position.set(side * 0.29, 0.16, -0.12);
+        wing1.rotation.set(0.32, side * 0.28, side * -0.22);
+        wing1.material = wingGold;
+        wing1.parent = root;
+
+        const wing2 = MeshBuilder.CreateBox(
+          `snW2_${id}_${side}`,
+          { width: 0.04, height: 0.14, depth: 0.34 },
+          this.scene
+        );
+        wing2.position.set(side * 0.33, 0.02, -0.18);
+        wing2.rotation.set(0.24, side * 0.34, side * -0.32);
+        wing2.material = white;
+        wing2.parent = root;
+      }
     } else if (type === 'multiplier') {
-      const gem = MeshBuilder.CreatePolyhedron(`mult_${id}`, { type: 1, size: 0.46 }, this.scene);
-      gem.material = this.mats.getToon('#38bdf8', 0.4);
-      gem.parent = root;
-      applyToonOutline(gem, 0.025);
+      // Spinning 3D 2x Star Badge with orbital halo
+      const gold = this.mats.getToon('#facc15', 0.35);
+      const cyan = this.mats.createGlow('#38bdf8');
+      const blue = this.mats.getToon('#0284c7', 0.28);
+
+      // 8-point 3D star medallion (two intersecting rotated boxes + core sphere)
+      const s1 = MeshBuilder.CreateBox(
+        `mStar1_${id}`,
+        { width: 0.64, height: 0.64, depth: 0.18 },
+        this.scene
+      );
+      s1.material = gold;
+      s1.parent = root;
+      applyToonOutline(s1, 0.022);
+
+      const s2 = MeshBuilder.CreateBox(
+        `mStar2_${id}`,
+        { width: 0.64, height: 0.64, depth: 0.18 },
+        this.scene
+      );
+      s2.rotation.z = Math.PI / 4;
+      s2.material = gold;
+      s2.parent = root;
+      applyToonOutline(s2, 0.022);
+
+      const core = MeshBuilder.CreateCylinder(
+        `mCore_${id}`,
+        { diameter: 0.42, height: 0.24, tessellation: 14 },
+        this.scene
+      );
+      core.rotation.x = Math.PI / 2;
+      core.material = blue;
+      core.parent = root;
+
+      // Chunky "X" relief bars on front & back
+      for (const fz of [-0.13, 0.13]) {
+        for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+          const bar = MeshBuilder.CreateBox(
+            `mX_${id}_${fz}_${angle}`,
+            { width: 0.3, height: 0.08, depth: 0.05 },
+            this.scene
+          );
+          bar.position.z = fz;
+          bar.rotation.z = angle;
+          bar.material = cyan;
+          bar.parent = root;
+        }
+      }
+
+      const halo = MeshBuilder.CreateTorus(
+        `mHalo_${id}`,
+        { diameter: 0.96, thickness: 0.055, tessellation: 18 },
+        this.scene
+      );
+      halo.rotation.x = Math.PI / 2 + 0.35;
+      halo.material = cyan;
+      halo.parent = root;
     } else if (type === 'mystery') {
-      const box = MeshBuilder.CreateBox(`mys_${id}`, { size: 0.74 }, this.scene);
-      box.material = this.mats.getToon('#a855f7', 0.3);
+      // Ornate Glowing Mystery Box with Gold Ribbons, Bow & Question Trim
+      const purple = this.mats.getToon('#9333ea', 0.28);
+      const gold = this.mats.getToon('#facc15', 0.32);
+      const glow = this.mats.createGlow('#fde047');
+
+      const box = MeshBuilder.CreateBox(`mys_${id}`, { size: 0.72 }, this.scene);
+      box.material = purple;
       box.parent = root;
-      applyToonOutline(box, 0.03);
-      const ribbon = MeshBuilder.CreateBox(`mysR_${id}`, { width: 0.78, height: 0.16, depth: 0.78 }, this.scene);
-      ribbon.material = this.mats.getToon('#facc15', 0.25);
-      ribbon.parent = root;
+      applyToonOutline(box, 0.028);
+
+      const ribH = MeshBuilder.CreateBox(
+        `mysRH_${id}`,
+        { width: 0.77, height: 0.15, depth: 0.77 },
+        this.scene
+      );
+      ribH.material = gold;
+      ribH.parent = root;
+
+      const ribV = MeshBuilder.CreateBox(
+        `mysRV_${id}`,
+        { width: 0.15, height: 0.77, depth: 0.77 },
+        this.scene
+      );
+      ribV.material = gold;
+      ribV.parent = root;
+
+      // Top ribbon bow loops
+      for (const side of [-1, 1]) {
+        const loop = MeshBuilder.CreateTorus(
+          `mysBow_${id}_${side}`,
+          { diameter: 0.26, thickness: 0.07, tessellation: 12 },
+          this.scene
+        );
+        loop.position.set(side * 0.14, 0.44, 0);
+        loop.rotation.z = side * -0.45;
+        loop.material = glow;
+        loop.parent = root;
+      }
+
+      // Glowing center emblem dots on front & back
+      for (const fz of [-0.39, 0.39]) {
+        const gem = MeshBuilder.CreateSphere(
+          `mysGem_${id}_${fz}`,
+          { diameter: 0.2, segments: 8 },
+          this.scene
+        );
+        gem.position.z = fz;
+        gem.material = glow;
+        gem.parent = root;
+      }
     } else if (type === 'key') {
-      const mat = this.mats.getToon('#22d3ee', 0.42);
-      const ring = MeshBuilder.CreateTorus(`keyR_${id}`, { diameter: 0.46, thickness: 0.13, tessellation: 14 }, this.scene);
+      // Glowing Ornate Cyan Key
+      const cyanMat = this.mats.getToon('#22d3ee', 0.4);
+      const glowMat = this.mats.createGlow('#67e8f9');
+
+      const ring = MeshBuilder.CreateTorus(
+        `keyR_${id}`,
+        { diameter: 0.48, thickness: 0.12, tessellation: 16 },
+        this.scene
+      );
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.28;
-      ring.material = mat;
+      ring.material = cyanMat;
       ring.parent = root;
-      const shaft = MeshBuilder.CreateBox(`keyS_${id}`, { width: 0.12, height: 0.56, depth: 0.12 }, this.scene);
+      applyToonOutline(ring, 0.02);
+
+      const jewel = MeshBuilder.CreatePolyhedron(
+        `keyJ_${id}`,
+        { type: 1, size: 0.12 },
+        this.scene
+      );
+      jewel.position.y = 0.28;
+      jewel.material = glowMat;
+      jewel.parent = root;
+
+      const shaft = MeshBuilder.CreateCylinder(
+        `keyS_${id}`,
+        { diameter: 0.12, height: 0.58, tessellation: 10 },
+        this.scene
+      );
       shaft.position.y = -0.14;
-      shaft.material = mat;
+      shaft.material = cyanMat;
       shaft.parent = root;
-      const tooth = MeshBuilder.CreateBox(`keyT_${id}`, { width: 0.24, height: 0.1, depth: 0.12 }, this.scene);
-      tooth.position.set(0.12, -0.32, 0);
-      tooth.material = mat;
-      tooth.parent = root;
+
+      const tooth1 = MeshBuilder.CreateBox(
+        `keyT1_${id}`,
+        { width: 0.24, height: 0.09, depth: 0.1 },
+        this.scene
+      );
+      tooth1.position.set(0.13, -0.34, 0);
+      tooth1.material = glowMat;
+      tooth1.parent = root;
+
+      const tooth2 = MeshBuilder.CreateBox(
+        `keyT2_${id}`,
+        { width: 0.18, height: 0.09, depth: 0.1 },
+        this.scene
+      );
+      tooth2.position.set(0.1, -0.2, 0);
+      tooth2.material = glowMat;
+      tooth2.parent = root;
     } else {
-      const deck = MeshBuilder.CreateBox(`hb_${id}`, { width: 0.52, height: 0.1, depth: 1.05 }, this.scene);
-      deck.rotation.x = 0.35;
-      deck.material = this.mats.getToon('#ec4899', 0.3);
-      deck.parent = root;
-      applyToonOutline(deck, 0.025);
+      // Sculpted Neon Hoverboard Pickup
+      const pink = this.mats.getToon('#ec4899', 0.32);
+      const cyan = this.mats.createGlow('#22d3ee');
+      const dark = this.mats.getToon('#1e293b', 0.12);
+
+      const tilt = new TransformNode(`hbTilt_${id}`, this.scene);
+      tilt.rotation.set(0.45, 0, 0.22);
+      tilt.parent = root;
+
+      const deck = MeshBuilder.CreateCapsule(
+        `hbDeck_${id}`,
+        { height: 1.15, radius: 0.24, tessellation: 12 },
+        this.scene
+      );
+      deck.rotation.x = Math.PI / 2;
+      deck.scaling.set(1, 1, 0.2);
+      deck.material = pink;
+      deck.parent = tilt;
+      applyToonOutline(deck, 0.022);
+
+      const grip = MeshBuilder.CreateCapsule(
+        `hbGrip_${id}`,
+        { height: 0.82, radius: 0.16, tessellation: 10 },
+        this.scene
+      );
+      grip.rotation.x = Math.PI / 2;
+      grip.scaling.set(1, 1, 0.16);
+      grip.position.y = 0.04;
+      grip.material = dark;
+      grip.parent = tilt;
+
+      for (const tz of [-0.28, 0.28]) {
+        const thruster = MeshBuilder.CreateTorus(
+          `hbThr_${id}_${tz}`,
+          { diameter: 0.24, thickness: 0.05, tessellation: 12 },
+          this.scene
+        );
+        thruster.position.set(0, -0.05, tz);
+        thruster.material = cyan;
+        thruster.parent = tilt;
+      }
     }
 
     return { root, type, x, y, z, collected: false };

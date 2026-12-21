@@ -60,21 +60,22 @@ export class HudView {
     this.elDanger.classList.toggle('hidden', !snap.inDanger);
 
     this.elPowerups.innerHTML = snap.powerups
-      .map(
-        (p) => `
-        <div class="powerup-item">
+      .map((p) => {
+        const lowClass = p.remaining <= 3 ? ' powerup-low' : '';
+        return `
+        <div class="powerup-item${lowClass}" data-powerup="${p.type}">
           <div class="powerup-icon">${p.icon}</div>
           <div class="powerup-bar-wrap">
             <div class="powerup-label">
               <span>${p.name}</span>
-              <span>${p.remaining.toFixed(1)}s</span>
+              <span class="powerup-time">${p.remaining.toFixed(1)}s</span>
             </div>
             <div class="powerup-track">
               <div class="powerup-fill" style="width:${Math.round(p.ratio * 100)}%"></div>
             </div>
           </div>
-        </div>`
-      )
+        </div>`;
+      })
       .join('');
   }
 }
