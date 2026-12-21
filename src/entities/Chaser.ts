@@ -2,15 +2,25 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { MaterialLibrary, applyToonOutline } from '../render/Materials';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MaterialLibrary } from '../render/Materials';
 
 export class ChaserEntity {
   public root: TransformNode;
-  private botHips: TransformNode;
-  private leftArm: TransformNode;
-  private rightArm: TransformNode;
-  private leftLeg: TransformNode;
-  private rightLeg: TransformNode;
+  private botPelvis: TransformNode;
+  private botChest: TransformNode;
+  private botHead: TransformNode;
+
+  private leftShoulder: TransformNode;
+  private leftElbow: TransformNode;
+  private rightShoulder: TransformNode;
+  private rightElbow: TransformNode;
+
+  private leftHip: TransformNode;
+  private leftKnee: TransformNode;
+  private rightHip: TransformNode;
+  private rightKnee: TransformNode;
+
   private sirenBlue: Mesh;
   private sirenRed: Mesh;
 
@@ -27,302 +37,412 @@ export class ChaserEntity {
     this.root = new TransformNode('chaserRoot', scene);
 
     const armorMat = mats.getToon('#1e3a8a', 0.14);
-    const darkArmorMat = mats.getToon('#1e293b', 0.1);
+    const darkArmorMat = mats.getToon('#0f172a', 0.1);
     const slateMat = mats.getToon('#475569', 0.14);
-    const trimMat = mats.getToon('#e2e8f0', 0.18);
-    const goldMat = mats.getToon('#facc15', 0.28);
-    const visorMat = mats.createGlow('#ef4444');
+    const trimMat = mats.getToon('#f1f5f9', 0.16);
+    const goldMat = mats.getToon('#facc15', 0.26);
+    const visorGlow = mats.createGlow('#ef4444');
     const blueGlow = mats.createGlow('#38bdf8');
     const redGlow = mats.createGlow('#ef4444');
 
     // =========================================
-    // 1. PATROL SECURITY BOT
+    // 1. EXPRESSIVE CHUNKY PATROL SECURITY BOT
     // =========================================
-    this.botHips = new TransformNode('chBotHips', scene);
-    this.botHips.position.y = 0.72;
-    this.botHips.parent = this.root;
+    this.botPelvis = new TransformNode('chBotPelvis', scene);
+    this.botPelvis.position.y = 0.74;
+    this.botPelvis.parent = this.root;
 
-    // Pelvis & Utility Belt
-    const pelvis = MeshBuilder.CreateCylinder(
+    const pelvis = MeshBuilder.CreateSphere(
       'chPelvis',
-      { diameterTop: 0.56, diameterBottom: 0.48, height: 0.24, tessellation: 12 },
+      { diameterX: 0.58, diameterY: 0.3, diameterZ: 0.44, segments: 14 },
       scene
     );
-    pelvis.scaling.set(1, 1, 0.76);
     pelvis.material = darkArmorMat;
-    pelvis.parent = this.botHips;
+    pelvis.parent = this.botPelvis;
 
+    // Tactical gold utility belt + pouches
     const belt = MeshBuilder.CreateTorus(
       'chBelt',
-      { diameter: 0.56, thickness: 0.075, tessellation: 14 },
+      { diameter: 0.56, thickness: 0.08, tessellation: 16 },
       scene
     );
-    belt.scaling.set(1, 1, 0.8);
+    belt.scaling.set(1.02, 1, 0.78);
     belt.position.y = 0.08;
     belt.material = goldMat;
-    belt.parent = this.botHips;
+    belt.parent = this.botPelvis;
 
-    // Bulky Tactical Torso Armor
-    const torso = MeshBuilder.CreateCylinder(
+    for (const side of [-1, 1]) {
+      const pouch = MeshBuilder.CreateBox(
+        `chPouch_${side}`,
+        { width: 0.13, height: 0.14, depth: 0.1 },
+        scene
+      );
+      pouch.position.set(side * 0.27, 0.06, 0.08);
+      pouch.material = darkArmorMat;
+      pouch.parent = this.botPelvis;
+    }
+
+    // Sculpted heavy chest via Lathe
+    this.botChest = new TransformNode('chBotChest', scene);
+    this.botChest.position.y = 0.12;
+    this.botChest.parent = this.botPelvis;
+
+    const chestShape = [
+      new Vector3(0.01, -0.02, 0),
+      new Vector3(0.27, 0.0, 0),
+      new Vector3(0.35, 0.18, 0),
+      new Vector3(0.4, 0.42, 0),
+      new Vector3(0.33, 0.56, 0),
+      new Vector3(0.16, 0.6, 0),
+      new Vector3(0.01, 0.6, 0),
+    ];
+    const torso = MeshBuilder.CreateLathe(
       'chTorso',
-      { diameterTop: 0.78, diameterBottom: 0.56, height: 0.62, tessellation: 14 },
+      { shape: chestShape, tessellation: 18 },
       scene
     );
-    torso.scaling.set(1, 1, 0.74);
-    torso.position.y = 0.4;
+    torso.scaling.set(1.04, 1.0, 0.76);
     torso.material = armorMat;
-    torso.parent = this.botHips;
-    applyToonOutline(torso, 0.025);
+    torso.parent = this.botChest;
 
-    // Chest armor plate + high-vis stripe + Gold Security Badge
+    // Front chest plate + high-vis stripe + Gold Security Star Badge
     const chestPlate = MeshBuilder.CreateSphere(
       'chChestPlate',
-      { diameterX: 0.62, diameterY: 0.36, diameterZ: 0.22, segments: 12 },
+      { diameterX: 0.62, diameterY: 0.38, diameterZ: 0.22, segments: 12 },
       scene
     );
-    chestPlate.position.set(0, 0.46, 0.21);
+    chestPlate.position.set(0, 0.34, 0.22);
     chestPlate.material = slateMat;
-    chestPlate.parent = this.botHips;
+    chestPlate.parent = this.botChest;
+
+    const chestStripe = MeshBuilder.CreateBox(
+      'chChestStripe',
+      { width: 0.54, height: 0.06, depth: 0.04 },
+      scene
+    );
+    chestStripe.position.set(0, 0.22, 0.32);
+    chestStripe.material = goldMat;
+    chestStripe.parent = this.botChest;
 
     const badge = MeshBuilder.CreateCylinder(
       'chBadge',
-      { diameter: 0.16, height: 0.04, tessellation: 6 },
+      { diameter: 0.18, height: 0.045, tessellation: 6 },
       scene
     );
     badge.rotation.x = Math.PI / 2;
-    badge.position.set(0.14, 0.5, 0.31);
+    badge.position.set(0.15, 0.39, 0.325);
     badge.material = goldMat;
-    badge.parent = this.botHips;
+    badge.parent = this.botChest;
 
-    // Rounded Shoulder Pauldrons
-    for (const side of [-1, 1]) {
-      const pauldron = MeshBuilder.CreateSphere(
-        `chPauldron_${side}`,
-        { diameter: 0.28, segments: 10 },
-        scene
-      );
-      pauldron.position.set(side * 0.43, 0.62, 0);
-      pauldron.material = armorMat;
-      pauldron.parent = this.botHips;
-      applyToonOutline(pauldron, 0.02);
-    }
+    // Rounded Patrol Head + Peaked Security Cap + Front Glowing Visor Grille
+    this.botHead = new TransformNode('chBotHead', scene);
+    this.botHead.position.set(0, 0.62, 0);
+    this.botHead.parent = this.botChest;
 
-    // Rounded Patrol Helmet + Cyber Visor + Flashing Police Light Bar
     const helmet = MeshBuilder.CreateSphere(
       'chHelmet',
-      { diameterX: 0.52, diameterY: 0.48, diameterZ: 0.5, segments: 14 },
+      { diameterX: 0.52, diameterY: 0.48, diameterZ: 0.48, segments: 16 },
       scene
     );
-    helmet.position.set(0, 0.92, 0);
+    helmet.position.y = 0.22;
     helmet.material = armorMat;
-    helmet.parent = this.botHips;
-    applyToonOutline(helmet, 0.022);
+    helmet.parent = this.botHead;
 
-    const helmetBrim = MeshBuilder.CreateCylinder(
-      'chHelmetBrim',
-      { diameter: 0.42, height: 0.045, tessellation: 12 },
+    // Peaked security cap crown & glossy dark brim facing +Z
+    const capCrown = MeshBuilder.CreateCylinder(
+      'chCapCrown',
+      { diameterTop: 0.54, diameterBottom: 0.46, height: 0.14, tessellation: 16 },
       scene
     );
-    helmetBrim.position.set(0, 1.03, 0.18);
-    helmetBrim.rotation.x = 0.15;
-    helmetBrim.material = darkArmorMat;
-    helmetBrim.parent = this.botHips;
+    capCrown.position.set(0, 0.44, -0.02);
+    capCrown.material = armorMat;
+    capCrown.parent = this.botHead;
 
-    const visor = MeshBuilder.CreateCylinder(
+    const capEmblem = MeshBuilder.CreateCylinder(
+      'chCapEmblem',
+      { diameter: 0.12, height: 0.04, tessellation: 6 },
+      scene
+    );
+    capEmblem.rotation.x = Math.PI / 2;
+    capEmblem.position.set(0, 0.44, 0.25);
+    capEmblem.material = goldMat;
+    capEmblem.parent = this.botHead;
+
+    const capBrim = MeshBuilder.CreateSphere(
+      'chCapBrim',
+      { diameterX: 0.44, diameterY: 0.055, diameterZ: 0.28, segments: 12 },
+      scene
+    );
+    capBrim.position.set(0, 0.36, 0.22);
+    capBrim.rotation.x = 0.16;
+    capBrim.material = darkArmorMat;
+    capBrim.parent = this.botHead;
+
+    // Front-facing (+Z) Glowing Cyber Visor + Grille Slats (guaranteed front-facing!)
+    const visorFrame = MeshBuilder.CreateCapsule(
+      'chVisorFrame',
+      { height: 0.34, radius: 0.085, tessellation: 12 },
+      scene
+    );
+    visorFrame.rotation.z = Math.PI / 2;
+    visorFrame.scaling.set(1, 1, 0.62);
+    visorFrame.position.set(0, 0.23, 0.215);
+    visorFrame.material = darkArmorMat;
+    visorFrame.parent = this.botHead;
+
+    const visor = MeshBuilder.CreateCapsule(
       'chVisor',
-      { diameter: 0.51, height: 0.14, tessellation: 14, arc: 0.46, sideOrientation: Mesh.DOUBLESIDE },
+      { height: 0.3, radius: 0.06, tessellation: 12 },
       scene
     );
-    visor.rotation.y = -0.04 * Math.PI;
-    visor.position.set(0, 0.92, 0.02);
-    visor.material = visorMat;
-    visor.parent = this.botHips;
+    visor.rotation.z = Math.PI / 2;
+    visor.scaling.set(1, 1, 0.58);
+    visor.position.set(0, 0.23, 0.235);
+    visor.material = visorGlow;
+    visor.parent = this.botHead;
 
-    // Police Light Bar on top of helmet
+    // Mouth speaker grille
+    const grille = MeshBuilder.CreateBox(
+      'chGrille',
+      { width: 0.16, height: 0.07, depth: 0.04 },
+      scene
+    );
+    grille.position.set(0, 0.1, 0.225);
+    grille.material = slateMat;
+    grille.parent = this.botHead;
+
+    // Police Light Bar on top of cap
     const barBase = MeshBuilder.CreateBox(
       'chSirenBar',
-      { width: 0.46, height: 0.06, depth: 0.14 },
+      { width: 0.44, height: 0.055, depth: 0.13 },
       scene
     );
-    barBase.position.set(0, 1.18, 0);
+    barBase.position.set(0, 0.53, -0.02);
     barBase.material = darkArmorMat;
-    barBase.parent = this.botHips;
+    barBase.parent = this.botHead;
 
     this.sirenBlue = MeshBuilder.CreateCapsule(
       'chSirenB',
-      { height: 0.16, radius: 0.065, tessellation: 10 },
+      { height: 0.15, radius: 0.062, tessellation: 10 },
       scene
     );
     this.sirenBlue.rotation.z = Math.PI / 2;
-    this.sirenBlue.position.set(-0.14, 1.24, 0);
+    this.sirenBlue.position.set(-0.13, 0.585, -0.02);
     this.sirenBlue.material = blueGlow;
-    this.sirenBlue.parent = this.botHips;
+    this.sirenBlue.parent = this.botHead;
 
     this.sirenRed = MeshBuilder.CreateCapsule(
       'chSirenR',
-      { height: 0.16, radius: 0.065, tessellation: 10 },
+      { height: 0.15, radius: 0.062, tessellation: 10 },
       scene
     );
     this.sirenRed.rotation.z = Math.PI / 2;
-    this.sirenRed.position.set(0.14, 1.24, 0);
+    this.sirenRed.position.set(0.13, 0.585, -0.02);
     this.sirenRed.material = redGlow;
-    this.sirenRed.parent = this.botHips;
+    this.sirenRed.parent = this.botHead;
     this.sirenRed.isVisible = false;
 
-    // Articulated Arms (right arm holds glowing electric baton)
-    const buildArm = (side: -1 | 1): TransformNode => {
-      const arm = new TransformNode(`chArm_${side}`, scene);
-      arm.position.set(side * 0.46, 0.56, 0);
-      arm.parent = this.botHips;
+    // Articulated Armored Arms (Shoulder -> Elbow -> Glove + Glowing Baton)
+    const buildArm = (side: -1 | 1): { shoulder: TransformNode; elbow: TransformNode } => {
+      const shoulder = new TransformNode(`chShoulder_${side}`, scene);
+      shoulder.position.set(side * 0.44, 0.47, 0);
+      shoulder.parent = this.botChest;
 
-      const limb = MeshBuilder.CreateCapsule(
-        `chArmM_${side}`,
-        { height: 0.52, radius: 0.095, tessellation: 10 },
+      const pauldron = MeshBuilder.CreateSphere(
+        `chPauldron_${side}`,
+        { diameter: 0.28, segments: 12 },
         scene
       );
-      limb.position.y = -0.22;
-      limb.material = slateMat;
-      limb.parent = arm;
-      applyToonOutline(limb, 0.018);
+      pauldron.material = armorMat;
+      pauldron.parent = shoulder;
 
-      const glove = MeshBuilder.CreateSphere(`chGlove_${side}`, { diameter: 0.17, segments: 8 }, scene);
-      glove.position.y = -0.47;
+      const upper = MeshBuilder.CreateCylinder(
+        `chUArm_${side}`,
+        { diameterTop: 0.2, diameterBottom: 0.175, height: 0.28, tessellation: 12 },
+        scene
+      );
+      upper.position.y = -0.14;
+      upper.material = slateMat;
+      upper.parent = shoulder;
+
+      const elbowJoint = MeshBuilder.CreateSphere(
+        `chElbowJ_${side}`,
+        { diameter: 0.18, segments: 10 },
+        scene
+      );
+      elbowJoint.position.y = -0.27;
+      elbowJoint.material = darkArmorMat;
+      elbowJoint.parent = shoulder;
+
+      const elbow = new TransformNode(`chElbow_${side}`, scene);
+      elbow.position.y = -0.27;
+      elbow.parent = shoulder;
+
+      const fore = MeshBuilder.CreateCylinder(
+        `chFArm_${side}`,
+        { diameterTop: 0.17, diameterBottom: 0.15, height: 0.25, tessellation: 12 },
+        scene
+      );
+      fore.position.y = -0.12;
+      fore.material = slateMat;
+      fore.parent = elbow;
+
+      const glove = MeshBuilder.CreateSphere(`chGlove_${side}`, { diameter: 0.19, segments: 10 }, scene);
+      glove.position.y = -0.26;
       glove.material = darkArmorMat;
-      glove.parent = arm;
+      glove.parent = elbow;
 
       if (side > 0) {
-        // Electric Patrol Baton
         const handle = MeshBuilder.CreateCylinder(
           'chBatonHandle',
           { diameter: 0.06, height: 0.2, tessellation: 8 },
           scene
         );
         handle.rotation.x = Math.PI / 2;
-        handle.position.set(0, -0.47, 0.08);
+        handle.position.set(0, -0.26, 0.09);
         handle.material = darkArmorMat;
-        handle.parent = arm;
+        handle.parent = elbow;
 
         const rod = MeshBuilder.CreateCylinder(
           'chBatonRod',
-          { diameter: 0.065, height: 0.42, tessellation: 8 },
+          { diameter: 0.068, height: 0.44, tessellation: 10 },
           scene
         );
         rod.rotation.x = Math.PI / 2;
-        rod.position.set(0, -0.47, 0.36);
+        rod.position.set(0, -0.26, 0.38);
         rod.material = blueGlow;
-        rod.parent = arm;
+        rod.parent = elbow;
       }
 
-      return arm;
+      return { shoulder, elbow };
     };
 
-    this.leftArm = buildArm(-1);
-    this.rightArm = buildArm(1);
+    const aL = buildArm(-1);
+    this.leftShoulder = aL.shoulder;
+    this.leftElbow = aL.elbow;
+    const aR = buildArm(1);
+    this.rightShoulder = aR.shoulder;
+    this.rightElbow = aR.elbow;
 
-    // Articulated Armored Legs + Chunky Patrol Boots
-    const buildLeg = (side: -1 | 1): TransformNode => {
-      const leg = new TransformNode(`chLeg_${side}`, scene);
-      leg.position.set(side * 0.19, -0.04, 0);
-      leg.parent = this.botHips;
+    // Articulated Armored Legs (Hip -> Knee -> Chunky Patrol Boot)
+    const buildLeg = (side: -1 | 1): { hip: TransformNode; knee: TransformNode } => {
+      const hip = new TransformNode(`chHip_${side}`, scene);
+      hip.position.set(side * 0.19, -0.04, 0);
+      hip.parent = this.botPelvis;
 
-      const limb = MeshBuilder.CreateCapsule(
-        `chLegM_${side}`,
-        { height: 0.56, radius: 0.115, tessellation: 10 },
+      const hipBall = MeshBuilder.CreateSphere(`chHipB_${side}`, { diameter: 0.24, segments: 10 }, scene);
+      hipBall.material = darkArmorMat;
+      hipBall.parent = hip;
+
+      const thigh = MeshBuilder.CreateCylinder(
+        `chThigh_${side}`,
+        { diameterTop: 0.24, diameterBottom: 0.21, height: 0.34, tessellation: 12 },
         scene
       );
-      limb.position.y = -0.28;
-      limb.material = darkArmorMat;
-      limb.parent = leg;
-      applyToonOutline(limb, 0.018);
+      thigh.position.y = -0.17;
+      thigh.material = darkArmorMat;
+      thigh.parent = hip;
 
-      const kneePad = MeshBuilder.CreateSphere(
-        `chKnee_${side}`,
-        { diameter: 0.16, segments: 8 },
+      const kneeBall = MeshBuilder.CreateSphere(`chKneeB_${side}`, { diameter: 0.21, segments: 10 }, scene);
+      kneeBall.position.y = -0.34;
+      kneeBall.material = slateMat;
+      kneeBall.parent = hip;
+
+      const knee = new TransformNode(`chKnee_${side}`, scene);
+      knee.position.y = -0.34;
+      knee.parent = hip;
+
+      const shin = MeshBuilder.CreateCylinder(
+        `chShin_${side}`,
+        { diameterTop: 0.2, diameterBottom: 0.18, height: 0.28, tessellation: 12 },
         scene
       );
-      kneePad.position.set(0, -0.28, 0.09);
-      kneePad.material = slateMat;
-      kneePad.parent = leg;
+      shin.position.y = -0.14;
+      shin.material = darkArmorMat;
+      shin.parent = knee;
 
       const boot = MeshBuilder.CreateCapsule(
         `chBoot_${side}`,
-        { height: 0.34, radius: 0.11, tessellation: 10 },
+        { height: 0.4, radius: 0.13, tessellation: 12 },
         scene
       );
       boot.rotation.x = Math.PI / 2;
-      boot.scaling.set(1.05, 1, 0.65);
-      boot.position.set(0, -0.6, 0.06);
+      boot.scaling.set(1.06, 1, 0.62);
+      boot.position.set(0, -0.29, 0.07);
       boot.material = armorMat;
-      boot.parent = leg;
+      boot.parent = knee;
 
-      return leg;
+      return { hip, knee };
     };
 
-    this.leftLeg = buildLeg(-1);
-    this.rightLeg = buildLeg(1);
+    const lL = buildLeg(-1);
+    this.leftHip = lL.hip;
+    this.leftKnee = lL.knee;
+    const lR = buildLeg(1);
+    this.rightHip = lR.hip;
+    this.rightKnee = lR.knee;
 
     // =========================================
     // 2. SLEEK TWIN-ROTOR HOVERING SECURITY DRONE
     // =========================================
     this.drone = new TransformNode('chDrone', scene);
-    this.drone.position.set(1.05, 2.08, 0.35);
+    this.drone.position.set(1.08, 2.12, 0.35);
     this.drone.parent = this.root;
 
-    // Aerodynamic fuselage
     const fuselage = MeshBuilder.CreateSphere(
       'chDroneBody',
-      { diameterX: 0.56, diameterY: 0.28, diameterZ: 0.64, segments: 12 },
+      { diameterX: 0.56, diameterY: 0.26, diameterZ: 0.66, segments: 14 },
       scene
     );
     fuselage.material = trimMat;
     fuselage.parent = this.drone;
-    applyToonOutline(fuselage, 0.02);
 
     const dorsalCap = MeshBuilder.CreateSphere(
       'chDroneCap',
-      { diameterX: 0.42, diameterY: 0.16, diameterZ: 0.48, segments: 10 },
+      { diameterX: 0.42, diameterY: 0.16, diameterZ: 0.48, segments: 12 },
       scene
     );
-    dorsalCap.position.y = 0.08;
+    dorsalCap.position.y = 0.075;
     dorsalCap.material = armorMat;
     dorsalCap.parent = this.drone;
 
-    const statusStrip = MeshBuilder.CreateBox(
+    const statusStrip = MeshBuilder.CreateCapsule(
       'chDroneStrip',
-      { width: 0.44, height: 0.045, depth: 0.1 },
+      { height: 0.38, radius: 0.025, tessellation: 8 },
       scene
     );
-    statusStrip.position.set(0, 0.02, 0.28);
+    statusStrip.rotation.z = Math.PI / 2;
+    statusStrip.position.set(0, 0.02, 0.3);
     statusStrip.material = blueGlow;
     statusStrip.parent = this.drone;
 
-    // Twin Outrigger Arms + Ducted Rotor Rings + Spinning Blades
     const buildRotorPod = (side: -1 | 1): Mesh => {
-      const arm = MeshBuilder.CreateBox(
+      const arm = MeshBuilder.CreateCapsule(
         `chDroneArm_${side}`,
-        { width: 0.36, height: 0.06, depth: 0.1 },
+        { height: 0.38, radius: 0.036, tessellation: 8 },
         scene
       );
+      arm.rotation.z = Math.PI / 2;
       arm.position.set(side * 0.36, 0.04, 0);
       arm.material = darkArmorMat;
       arm.parent = this.drone;
 
       const shroud = MeshBuilder.CreateTorus(
         `chDroneRing_${side}`,
-        { diameter: 0.44, thickness: 0.05, tessellation: 14 },
+        { diameter: 0.44, thickness: 0.048, tessellation: 16 },
         scene
       );
-      shroud.position.set(side * 0.52, 0.07, 0);
+      shroud.position.set(side * 0.53, 0.07, 0);
       shroud.material = slateMat;
       shroud.parent = this.drone;
 
       const blade = MeshBuilder.CreateBox(
         `chDroneBlade_${side}`,
-        { width: 0.38, height: 0.02, depth: 0.07 },
+        { width: 0.38, height: 0.018, depth: 0.065 },
         scene
       );
-      blade.position.set(side * 0.52, 0.09, 0);
-      blade.material = mats.getToon('#facc15', 0.3);
+      blade.position.set(side * 0.53, 0.09, 0);
+      blade.material = goldMat;
       blade.parent = this.drone;
       return blade;
     };
@@ -330,10 +450,10 @@ export class ChaserEntity {
     this.rotorL = buildRotorPod(-1);
     this.rotorR = buildRotorPod(1);
 
-    // Underslung Gimbaled Camera Lens
+    // Underslung Gimbaled Camera Eye
     const camHousing = MeshBuilder.CreateSphere(
       'chDroneCam',
-      { diameter: 0.22, segments: 10 },
+      { diameter: 0.22, segments: 12 },
       scene
     );
     camHousing.position.set(0, -0.14, 0.12);
@@ -342,7 +462,7 @@ export class ChaserEntity {
 
     const camLens = MeshBuilder.CreateCylinder(
       'chDroneLens',
-      { diameter: 0.13, height: 0.08, tessellation: 10 },
+      { diameter: 0.135, height: 0.08, tessellation: 12 },
       scene
     );
     camLens.rotation.x = Math.PI / 2;
@@ -350,15 +470,15 @@ export class ChaserEntity {
     camLens.material = redGlow;
     camLens.parent = this.drone;
 
-    // Subtle Translucent Searchlight Cone
+    // Smooth translucent searchlight cone
     this.searchlight = MeshBuilder.CreateCylinder(
       'chDroneLight',
-      { diameterTop: 0.12, diameterBottom: 1.15, height: 2.2, tessellation: 12 },
+      { diameterTop: 0.12, diameterBottom: 1.15, height: 2.25, tessellation: 16 },
       scene
     );
-    this.searchlight.position.set(0, -0.95, 0.85);
+    this.searchlight.position.set(0, -0.96, 0.86);
     this.searchlight.rotation.x = -0.68;
-    this.searchlight.material = mats.createGlow('#fef08a', 0.16);
+    this.searchlight.material = mats.createGlow('#fef08a', 0.14);
     this.searchlight.parent = this.drone;
   }
 
@@ -396,24 +516,32 @@ export class ChaserEntity {
     this.root.position.z = playerZ + this.zOffset;
 
     const isIdle = speed <= 0.01;
-    const swing = isIdle ? Math.sin(this.phase * 0.3) * 0.08 : Math.sin(this.phase);
-    const bounce = isIdle ? Math.sin(this.phase * 0.3) * 0.02 : Math.abs(Math.cos(this.phase)) * 0.11;
+    const sSin = isIdle ? Math.sin(this.phase * 0.3) * 0.08 : Math.sin(this.phase);
+    const sCos = isIdle ? Math.cos(this.phase * 0.3) * 0.1 : Math.cos(this.phase);
+    const bounce = isIdle ? Math.sin(this.phase * 0.3) * 0.02 : Math.abs(sCos) * 0.12;
 
-    this.botHips.position.y = 0.72 + bounce;
-    this.botHips.rotation.x = isIdle ? 0.04 : 0.16;
-    this.botHips.rotation.y = swing * 0.12;
+    // Heavy, energetic pursuit sprint with full knee & elbow articulation
+    this.botPelvis.position.y = 0.74 + bounce;
+    this.botPelvis.rotation.set(isIdle ? 0.05 : 0.2, sSin * 0.12, sSin * 0.06);
+    this.botChest.rotation.set(isIdle ? 0.02 : 0.08, -sSin * 0.16, 0);
+    this.botHead.rotation.set(isIdle ? 0 : -0.14, isIdle ? Math.sin(this.phase * 0.22) * 0.2 : sSin * 0.08, 0);
 
-    this.leftLeg.rotation.x = -swing * 0.85;
-    this.rightLeg.rotation.x = swing * 0.85;
-    this.leftArm.rotation.x = swing * 0.85;
-    this.rightArm.rotation.x = -swing * 0.85 - (isIdle ? 0.25 : 0.35);
+    this.leftHip.rotation.x = isIdle ? -0.08 : -sSin * 0.92;
+    this.rightHip.rotation.x = isIdle ? 0.06 : sSin * 0.92;
+    this.leftKnee.rotation.x = isIdle ? 0.12 : Math.max(0.12, 0.8 + sCos * 0.75);
+    this.rightKnee.rotation.x = isIdle ? 0.08 : Math.max(0.12, 0.8 - sCos * 0.75);
+
+    this.leftShoulder.rotation.set(isIdle ? 0.12 : sSin * 0.9, 0, -0.18);
+    this.leftElbow.rotation.x = isIdle ? -0.45 : -1.25 - Math.max(0, -sSin) * 0.3;
+    this.rightShoulder.rotation.set(isIdle ? -0.25 : -sSin * 0.9 - 0.2, 0, 0.18);
+    this.rightElbow.rotation.x = isIdle ? -0.85 : -1.35 - Math.max(0, sSin) * 0.25;
 
     // Drone hover, tilt, spinning twin rotors & sweeping searchlight
-    this.drone.position.y = 2.08 + Math.sin(this.phase * 0.55) * 0.18;
+    this.drone.position.y = 2.12 + Math.sin(this.phase * 0.55) * 0.18;
     this.drone.rotation.z = Math.sin(this.phase * 0.35) * 0.12;
     this.drone.rotation.x = isIdle ? 0.06 : 0.18;
-    this.rotorL.rotation.y += dt * 32;
-    this.rotorR.rotation.y -= dt * 32;
+    this.rotorL.rotation.y += dt * 34;
+    this.rotorR.rotation.y -= dt * 34;
     this.searchlight.rotation.z = Math.sin(this.phase * 0.4) * 0.18;
 
     // Alternating police strobe light bar

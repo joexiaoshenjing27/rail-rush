@@ -275,7 +275,9 @@ export class MenusController {
     this.closeModal();
     const modal = document.getElementById(modalId);
     if (!modal) return;
+    this.hud.clearToasts();
     this.openModalId = modalId;
+    document.body.classList.add('modal-open');
     if (modalId === 'modal-shop') this.renderShop();
     if (modalId === 'modal-missions') this.renderMissions();
     if (modalId === 'modal-characters') this.renderCharacters();
@@ -287,6 +289,7 @@ export class MenusController {
     if (!this.openModalId) return;
     document.getElementById(this.openModalId)?.classList.add('hidden');
     this.openModalId = null;
+    document.body.classList.remove('modal-open');
     this.refreshMenuStats();
   }
 

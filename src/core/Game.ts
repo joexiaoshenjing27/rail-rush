@@ -82,7 +82,7 @@ export class Game {
     );
     this.camera.fov = CONFIG.MENU_CAM_FOV;
     this.camera.minZ = 0.2;
-    this.camera.maxZ = 240;
+    this.camera.maxZ = 420;
 
     // Lighting & Shadows (balanced warm sunlight + cool ground bounce so colors stay vivid)
     this.hemi = new HemisphericLight('hemi', new Vector3(0.1, 1, -0.15), this.scene);

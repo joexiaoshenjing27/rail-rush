@@ -50,6 +50,10 @@ export class HudView {
     window.setTimeout(() => el.remove(), 2600);
   }
 
+  clearToasts(): void {
+    this.elToasts.innerHTML = '';
+  }
+
   render(snap: HudSnapshot): void {
     this.elScore.textContent = String(snap.score).padStart(6, '0');
     this.elMult.textContent = `x${snap.multiplier}`;

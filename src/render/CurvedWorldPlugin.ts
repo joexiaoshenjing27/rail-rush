@@ -73,6 +73,29 @@ export class CurvedWorldPlugin extends MaterialPluginBase {
         `,
       };
     }
+
+    if (shaderType === 'fragment') {
+      return {
+        CUSTOM_FRAGMENT_BEFORE_FOG: `
+          #if defined(CURVED_WORLD) && defined(NORMAL) && defined(LIGHT0)
+            // Stylized sunlit cartoon cel-ramp (warm key vs cool saturated shadow) + crisp Fresnel rim
+            vec3 cw_sunDir = normalize(vec3(0.45, 0.82, -0.35));
+            float cw_ndotl = dot(normalW, cw_sunDir);
+            float cw_lit = smoothstep(-0.18, 0.28, cw_ndotl);
+            vec3 cw_tint = mix(vec3(0.84, 0.88, 0.98), vec3(1.06, 1.03, 0.96), cw_lit);
+            color.rgb *= cw_tint;
+
+            float cw_ndotv = clamp(dot(normalW, viewDirectionW), 0.0, 1.0);
+            float cw_rim = pow(1.0 - cw_ndotv, 3.2) * (0.35 + 0.65 * cw_lit);
+            color.rgb += vec3(0.20, 0.23, 0.28) * cw_rim;
+
+            float cw_luma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+            color.rgb = clamp(mix(vec3(cw_luma), color.rgb, 1.12), 0.0, 1.0);
+          #endif
+        `,
+      };
+    }
+
     return null;
   }
 }

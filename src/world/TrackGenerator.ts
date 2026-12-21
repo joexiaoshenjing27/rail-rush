@@ -283,6 +283,7 @@ export class TrackGenerator {
       this._buildTunnelDetails(root, chunkIdx, zStart, theme.accentColor, darkSteelMat);
     } else {
       this._buildOverheadTrusses(root, chunkIdx, zStart, steelMat, darkSteelMat);
+      this._buildFluffyClouds(root, chunkIdx, zStart);
       if (theme.id === 'harbor') {
         this._buildHarborScenery(root, chunkIdx, zStart, steelMat);
       } else {
@@ -291,6 +292,36 @@ export class TrackGenerator {
     }
 
     return root;
+  }
+
+  private _buildFluffyClouds(root: TransformNode, chunkIdx: number, zStart: number): void {
+    // 2 stylized multi-puff cloud clusters per open-air chunk high overhead
+    for (let i = 0; i < 2; i++) {
+      const side = (chunkIdx + i) % 2 === 0 ? -1 : 1;
+      const cx = side * (16 + ((chunkIdx * 7 + i * 11) % 18));
+      const cy = 22 + ((chunkIdx * 5 + i * 3) % 9);
+      const cz = zStart + 10 + i * 20;
+      const scale = 1.0 + ((chunkIdx + i) % 3) * 0.25;
+
+      const puffs: Array<[number, number, number, number]> = [
+        [0, 0, 0, 4.6],
+        [-2.8, -0.6, 0.4, 3.4],
+        [2.9, -0.5, -0.3, 3.6],
+        [0.9, 1.3, 0.2, 3.1],
+      ];
+      for (let p = 0; p < puffs.length; p++) {
+        const [ox, oy, oz, dia] = puffs[p];
+        const puff = MeshBuilder.CreateSphere(
+          `cld_${chunkIdx}_${i}_${p}`,
+          { diameter: dia * scale, segments: 7 },
+          this.scene
+        );
+        puff.position.set(cx + ox * scale, cy + oy * scale, cz + oz * scale);
+        puff.scaling.set(1.25, 0.72, 0.95);
+        puff.material = this.mats.cloudMat;
+        puff.parent = root;
+      }
+    }
   }
 
   private _buildTunnelDetails(
