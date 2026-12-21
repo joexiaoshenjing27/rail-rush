@@ -1,0 +1,168 @@
+import { CONFIG } from '../core/Config';
+import type { PlayerEntity } from '../entities/Player';
+import type { TrackGenerator } from '../world/TrackGenerator';
+import type { CoinEntity, PowerupPickupType } from '../entities/Pickups';
+
+export interface ObstacleHit {
+  kind: 'fatal' | 'side';
+  source: 'train' | 'barrier';
+  bounceBack: boolean;
+}
+
+export function checkObstacleCollisions(
+  player: PlayerEntity,
+  track: TrackGenerator
+): ObstacleHit | null {
+  if (player.isJetpack) return null;
+
+  const box = player.getAABB();
+
+  for (const chunk of track.chunks) {
+    if (player.z < chunk.zStart - 18 || player.z > chunk.zEnd + 18) continue;
+
+    // Trains
+    for (const t of chunk.trains) {
+      if (t.disabled) continue;
+      const halfW = CONFIG.TRAIN_WIDTH * 0.48;
+      const minX = t.x - halfW;
+      const maxX = t.x + halfW;
+      const frontZ = t.z - t.length / 2;
+      const backZ = t.z + t.length / 2;
+
+      if (
+        box.maxX > minX &&
+        box.minX < maxX &&
+        box.maxZ > frontZ &&
+        box.minZ < backZ
+      ) {
+        // Safe on top of roof
+        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.6) continue;
+        // Safe transitioning off ramp onto front of roof
+        if (t.hasRamp && player.z < frontZ + 1.2 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
+
+        const sideHit =
+          player.isSwitchingLane &&
+          player.z > frontZ + 0.55 &&
+          Math.abs(player.x - t.x) > 0.7;
+
+        return {
+          kind: sideHit ? 'side' : 'fatal',
+          source: 'train',
+          bounceBack: sideHit,
+        };
+      }
+    }
+
+    // Barriers
+    for (const b of chunk.barriers) {
+      if (b.disabled) continue;
+      const minX = b.x - 1.02;
+      const maxX = b.x + 1.02;
+      const minZ = b.z - 0.34;
+      const maxZ = b.z + 0.34;
+
+      let minY = 0;
+      let maxY: number = CONFIG.LOW_BARRIER_HEIGHT;
+      if (b.type === 'high') {
+        minY = CONFIG.HIGH_BARRIER_BOTTOM;
+        maxY = CONFIG.HIGH_BARRIER_TOP;
+      } else if (b.type === 'wall') {
+        minY = 0;
+        maxY = CONFIG.WALL_HEIGHT;
+      }
+
+      if (
+        box.maxX > minX &&
+        box.minX < maxX &&
+        box.maxY > minY &&
+        box.minY < maxY &&
+        box.maxZ > minZ &&
+        box.minZ < maxZ
+      ) {
+        b.disabled = true;
+        b.root.setEnabled(false);
+
+        // Low barrier top clip (feet within 0.3m of bar top) -> stumble
+        const lowClip = b.type === 'low' && player.y >= CONFIG.LOW_BARRIER_HEIGHT - 0.3;
+        const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > 0.85;
+
+        if (lowClip || edgeGraze) {
+          return {
+            kind: 'side',
+            source: 'barrier',
+            bounceBack: edgeGraze && !lowClip,
+          };
+        }
+
+        return {
+          kind: 'fatal',
+          source: 'barrier',
+          bounceBack: false,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function collectTrackPickups(
+  dt: number,
+  player: PlayerEntity,
+  track: TrackGenerator,
+  hasMagnet: boolean,
+  onCoin: () => void,
+  onPowerup: (type: PowerupPickupType) => void
+): void {
+  const px = player.x;
+  const py = player.y + 0.95;
+  const pz = player.z;
+  const collectR2 = 1.3 * 1.3;
+  const magnetR2 = CONFIG.MAGNET_RADIUS * CONFIG.MAGNET_RADIUS;
+
+  const handleCoin = (c: CoinEntity): void => {
+    if (c.collected) return;
+    const dx = px - c.x;
+    const dy = py - c.y;
+    const dz = pz - c.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+
+    if (hasMagnet && d2 < magnetR2) {
+      const pull = Math.min(1, dt * 15);
+      c.x += dx * pull;
+      c.y += dy * pull;
+      c.z += dz * pull;
+      c.mesh.position.set(c.x, c.y, c.z);
+    }
+
+    if (d2 < collectR2) {
+      c.collected = true;
+      c.mesh.setEnabled(false);
+      track.pickups.emitBurst(c.x, c.y, c.z, 8);
+      onCoin();
+    }
+  };
+
+  for (const chunk of track.chunks) {
+    if (pz < chunk.zStart - 12 || pz > chunk.zEnd + 12) continue;
+    for (const c of chunk.coins) {
+      handleCoin(c);
+    }
+    for (const p of chunk.powerups) {
+      if (p.collected) continue;
+      const dx = px - p.x;
+      const dy = py - p.y;
+      const dz = pz - p.z;
+      if (dx * dx + dy * dy + dz * dz < 1.65 * 1.65) {
+        p.collected = true;
+        p.root.setEnabled(false);
+        track.pickups.emitBurst(p.x, p.y, p.z, 16);
+        onPowerup(p.type);
+      }
+    }
+  }
+
+  for (const ac of track.aerialCoins) {
+    handleCoin(ac);
+  }
+}

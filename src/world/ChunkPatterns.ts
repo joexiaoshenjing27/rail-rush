@@ -1,0 +1,203 @@
+export type CellType =
+  | 'empty'
+  | 'coins'
+  | 'coin_arc'
+  | 'low'
+  | 'high'
+  | 'wall'
+  | 'train'
+  | 'ramp_train'
+  | 'oncoming_train';
+
+export interface PatternRow {
+  /** Local Z offset inside 40m chunk (0..40) */
+  zOffset: number;
+  lanes: [CellType, CellType, CellType];
+  /** Optional roof coins over train lanes */
+  roofCoins?: [boolean, boolean, boolean];
+}
+
+export interface ChunkPattern {
+  id: string;
+  difficulty: 1 | 2 | 3;
+  rows: PatternRow[];
+}
+
+export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
+  // Difficulty 1 — Accessible warmups
+  {
+    id: 'd1_open_slalom',
+    difficulty: 1,
+    rows: [
+      { zOffset: 10, lanes: ['low', 'coins', 'empty'] },
+      { zOffset: 28, lanes: ['coins', 'high', 'low'] },
+    ],
+  },
+  {
+    id: 'd1_ramp_intro',
+    difficulty: 1,
+    rows: [
+      { zOffset: 14, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
+      { zOffset: 31, lanes: ['low', 'train', 'empty'], roofCoins: [false, true, false] },
+    ],
+  },
+  {
+    id: 'd1_barrier_rhythm',
+    difficulty: 1,
+    rows: [
+      { zOffset: 9, lanes: ['coin_arc', 'wall', 'high'] },
+      { zOffset: 27, lanes: ['high', 'coins', 'wall'] },
+    ],
+  },
+  {
+    id: 'd1_side_trains',
+    difficulty: 1,
+    rows: [
+      { zOffset: 14, lanes: ['train', 'coins', 'empty'] },
+      { zOffset: 32, lanes: ['empty', 'low', 'train'] },
+    ],
+  },
+  {
+    id: 'd1_high_low_mix',
+    difficulty: 1,
+    rows: [
+      { zOffset: 10, lanes: ['high', 'high', 'coins'] },
+      { zOffset: 26, lanes: ['coins', 'low', 'low'] },
+    ],
+  },
+
+  // Difficulty 2 — Faster switching, oncoming trains, roof chains
+  {
+    id: 'd2_oncoming_center',
+    difficulty: 2,
+    rows: [
+      { zOffset: 12, lanes: ['coins', 'oncoming_train', 'low'] },
+      { zOffset: 30, lanes: ['high', 'empty', 'coins'] },
+    ],
+  },
+  {
+    id: 'd2_double_train_ramp',
+    difficulty: 2,
+    rows: [
+      { zOffset: 13, lanes: ['ramp_train', 'train', 'coins'], roofCoins: [true, false, false] },
+      { zOffset: 31, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+    ],
+  },
+  {
+    id: 'd2_wall_gauntlet',
+    difficulty: 2,
+    rows: [
+      { zOffset: 9, lanes: ['wall', 'coin_arc', 'wall'] },
+      { zOffset: 22, lanes: ['coins', 'wall', 'high'] },
+      { zOffset: 34, lanes: ['wall', 'low', 'coins'] },
+    ],
+  },
+  {
+    id: 'd2_oncoming_flank',
+    difficulty: 2,
+    rows: [
+      { zOffset: 12, lanes: ['oncoming_train', 'coins', 'high'] },
+      { zOffset: 30, lanes: ['low', 'wall', 'oncoming_train'] },
+    ],
+  },
+  {
+    id: 'd2_roof_jump_chain',
+    difficulty: 2,
+    rows: [
+      { zOffset: 13, lanes: ['empty', 'wall', 'ramp_train'], roofCoins: [false, false, true] },
+      { zOffset: 31, lanes: ['high', 'train', 'train'], roofCoins: [false, true, true] },
+    ],
+  },
+
+  // Difficulty 3 — High intensity
+  {
+    id: 'd3_express_duo',
+    difficulty: 3,
+    rows: [
+      { zOffset: 11, lanes: ['oncoming_train', 'low', 'train'] },
+      { zOffset: 29, lanes: ['coins', 'oncoming_train', 'high'] },
+    ],
+  },
+  {
+    id: 'd3_triple_threat',
+    difficulty: 3,
+    rows: [
+      { zOffset: 9, lanes: ['wall', 'high', 'wall'] },
+      { zOffset: 21, lanes: ['low', 'wall', 'coin_arc'] },
+      { zOffset: 33, lanes: ['wall', 'coins', 'high'] },
+    ],
+  },
+  {
+    id: 'd3_skyway_express',
+    difficulty: 3,
+    rows: [
+      { zOffset: 13, lanes: ['train', 'ramp_train', 'oncoming_train'], roofCoins: [false, true, false] },
+      { zOffset: 31, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+    ],
+  },
+  {
+    id: 'd3_oncoming_weave',
+    difficulty: 3,
+    rows: [
+      { zOffset: 12, lanes: ['high', 'oncoming_train', 'wall'] },
+      { zOffset: 30, lanes: ['oncoming_train', 'coin_arc', 'low'] },
+    ],
+  },
+  {
+    id: 'd3_canyon_run',
+    difficulty: 3,
+    rows: [
+      { zOffset: 13, lanes: ['train', 'high', 'train'] },
+      { zOffset: 31, lanes: ['ramp_train', 'wall', 'train'], roofCoins: [true, false, false] },
+    ],
+  },
+];
+
+function isGroundPassable(cell: CellType): boolean {
+  return (
+    cell === 'empty' ||
+    cell === 'coins' ||
+    cell === 'coin_arc' ||
+    cell === 'low' ||
+    cell === 'high' ||
+    cell === 'ramp_train'
+  );
+}
+
+/**
+ * Passability validator: guarantees every row in a pattern has at least one
+ * valid lane (ground-passable or reachable roof continuity).
+ */
+export function validatePattern(pattern: ChunkPattern): boolean {
+  let prevRoofReachable = [false, false, false];
+
+  for (const row of pattern.rows) {
+    const curRoofReachable = [false, false, false];
+    let rowHasPath = false;
+
+    for (let lane = 0; lane < 3; lane++) {
+      const cell = row.lanes[lane];
+      if (isGroundPassable(cell)) {
+        rowHasPath = true;
+      }
+      if (cell === 'ramp_train') {
+        curRoofReachable[lane] = true;
+      } else if (cell === 'train') {
+        // Reachable from previous row's roof on same or adjacent lane
+        const fromRoof =
+          prevRoofReachable[lane] ||
+          (lane > 0 && prevRoofReachable[lane - 1]) ||
+          (lane < 2 && prevRoofReachable[lane + 1]);
+        if (fromRoof) {
+          curRoofReachable[lane] = true;
+          rowHasPath = true;
+        }
+      }
+    }
+
+    if (!rowHasPath) return false;
+    prevRoofReachable = curRoofReachable;
+  }
+
+  return true;
+}

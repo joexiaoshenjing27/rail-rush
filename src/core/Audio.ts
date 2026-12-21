@@ -1,17 +1,21 @@
+import type { SaveManager } from './Save';
+
 export class AudioManager {
-  constructor(saveManager) {
-    this.save = saveManager;
-    this.ctx = null;
-    this.masterGain = null;
-    this.muted = false;
-    this.bgmTimer = null;
-    this.bgmStep = 0;
-    this.bgmPlaying = false;
+  private save: SaveManager;
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private muted = false;
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
+  private bgmWanted = false;
+
+  constructor(save: SaveManager) {
+    this.save = save;
   }
 
-  unlock() {
+  unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
@@ -23,29 +27,35 @@ export class AudioManager {
     }
   }
 
-  applySettings() {
-    if (!this.masterGain) return;
+  applySettings(): void {
+    if (!this.masterGain || !this.ctx) return;
     const vol = this.muted ? 0 : this.save.data.settings.volume;
     this.masterGain.gain.setValueAtTime(vol, this.ctx.currentTime);
     if (!this.save.data.settings.music || this.muted) {
-      this.stopMusic();
-    } else if (this.bgmPlaying) {
+      this._clearBgmTimer();
+    } else if (this.bgmWanted) {
       this.startMusic();
     }
   }
 
-  toggleMute() {
+  toggleMute(): boolean {
     this.muted = !this.muted;
     this.applySettings();
     return this.muted;
   }
 
-  _canPlaySfx() {
-    return this.ctx && this.ctx.state === 'running' && !this.muted && this.save.data.settings.sfx;
+  private _canPlaySfx(): boolean {
+    return Boolean(this.ctx && this.ctx.state === 'running' && !this.muted && this.save.data.settings.sfx);
   }
 
-  _playTone(freqStart, freqEnd, duration, type = 'triangle', gainPeak = 0.22) {
-    if (!this._canPlaySfx()) return;
+  private _playTone(
+    freqStart: number,
+    freqEnd: number,
+    duration: number,
+    type: OscillatorType = 'triangle',
+    peak = 0.22
+  ): void {
+    if (!this._canPlaySfx() || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -55,7 +65,7 @@ export class AudioManager {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
     }
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    g.gain.linearRampToValueAtTime(peak, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(g);
     g.connect(this.masterGain);
@@ -63,38 +73,43 @@ export class AudioManager {
     osc.stop(now + duration + 0.02);
   }
 
-  playCoin() {
+  playCoin(): void {
     this._playTone(880, 1320, 0.09, 'sine', 0.16);
   }
 
-  playJump() {
+  playJump(): void {
     this._playTone(260, 560, 0.14, 'triangle', 0.2);
   }
 
-  playRoll() {
+  playRoll(): void {
     this._playTone(320, 140, 0.14, 'sawtooth', 0.14);
   }
 
-  playLane() {
-    this._playTone(420, 500, 0.05, 'sine', 0.1);
+  playLane(): void {
+    this._playTone(420, 520, 0.05, 'sine', 0.1);
   }
 
-  playPowerup() {
+  playPowerup(): void {
     this._playTone(523, 784, 0.12, 'triangle', 0.2);
-    setTimeout(() => this._playTone(784, 1046, 0.16, 'triangle', 0.2), 75);
+    window.setTimeout(() => this._playTone(784, 1046, 0.16, 'triangle', 0.2), 75);
   }
 
-  playHoverboard() {
-    this._playTone(220, 660, 0.2, 'sawtooth', 0.18);
+  playHoverboard(): void {
+    this._playTone(220, 680, 0.2, 'sawtooth', 0.18);
   }
 
-  playStumble() {
-    this._playTone(190, 95, 0.18, 'square', 0.22);
+  playStumble(): void {
+    this._playTone(190, 90, 0.18, 'square', 0.22);
   }
 
-  playCrash() {
-    if (!this._canPlaySfx()) return;
-    // Low thud + noise burst
+  playTrainWarning(): void {
+    // Dual-tone oncoming train horn
+    this._playTone(311.13, 305, 0.22, 'sawtooth', 0.13);
+    this._playTone(392.0, 385, 0.22, 'sawtooth', 0.11);
+  }
+
+  playCrash(): void {
+    if (!this._canPlaySfx() || !this.ctx || !this.masterGain) return;
     this._playTone(140, 42, 0.28, 'sawtooth', 0.32);
     const bufferSize = Math.floor(this.ctx.sampleRate * 0.22);
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -112,29 +127,28 @@ export class AudioManager {
     noise.start();
   }
 
-  playMissionComplete() {
+  playMissionComplete(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => {
-      setTimeout(() => this._playTone(n, n, 0.16, 'triangle', 0.2), idx * 90);
+      window.setTimeout(() => this._playTone(n, n, 0.16, 'triangle', 0.2), idx * 90);
     });
   }
 
-  startMusic() {
-    this.bgmPlaying = true;
-    if (this.bgmTimer) return;
+  startMusic(): void {
+    this.bgmWanted = true;
+    if (this.bgmTimer !== null) return;
     if (!this.ctx || !this.save.data.settings.music || this.muted) return;
 
     const bassLine = [130.81, 130.81, 164.81, 196.0, 146.83, 146.83, 174.61, 196.0];
     const leadLine = [523.25, 0, 659.25, 587.33, 523.25, 0, 392.0, 440.0];
 
-    this.bgmTimer = setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || this.muted || !this.save.data.settings.music) {
+    this.bgmTimer = window.setInterval(() => {
+      if (!this.ctx || !this.masterGain || this.ctx.state !== 'running' || this.muted || !this.save.data.settings.music) {
         return;
       }
       const step = this.bgmStep++ % bassLine.length;
       const now = this.ctx.currentTime;
 
-      // Bass pulse
       const bOsc = this.ctx.createOscillator();
       const bGain = this.ctx.createGain();
       bOsc.type = 'triangle';
@@ -146,7 +160,6 @@ export class AudioManager {
       bOsc.start(now);
       bOsc.stop(now + 0.2);
 
-      // Upbeat synth lead
       const leadFreq = leadLine[step];
       if (leadFreq > 0) {
         const lOsc = this.ctx.createOscillator();
@@ -163,9 +176,14 @@ export class AudioManager {
     }, 220);
   }
 
-  stopMusic() {
-    if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
+  stopMusic(): void {
+    this.bgmWanted = false;
+    this._clearBgmTimer();
+  }
+
+  private _clearBgmTimer(): void {
+    if (this.bgmTimer !== null) {
+      window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
   }
