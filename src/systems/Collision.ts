@@ -79,18 +79,21 @@ export function checkObstacleCollisions(
         box.maxZ > minZ &&
         box.minZ < maxZ
       ) {
+        // Stepping onto / grazing the top of a barrier clears it cleanly — no stumble or slowdown
+        if (player.y >= maxY - 0.35) {
+          continue;
+        }
+
         b.disabled = true;
         b.root.setEnabled(false);
 
-        // Low barrier top clip (feet within 0.3m of bar top) -> stumble
-        const lowClip = b.type === 'low' && player.y >= CONFIG.LOW_BARRIER_HEIGHT - 0.3;
         const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > 0.85;
 
-        if (lowClip || edgeGraze) {
+        if (edgeGraze) {
           return {
             kind: 'side',
             source: 'barrier',
-            bounceBack: edgeGraze && !lowClip,
+            bounceBack: true,
           };
         }
 
