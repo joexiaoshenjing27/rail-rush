@@ -7,7 +7,8 @@ export type CellType =
   | 'wall'
   | 'train'
   | 'ramp_train'
-  | 'oncoming_train';
+  | 'oncoming_train'
+  | 'forward_train';
 
 export interface PatternRow {
   /** Local Z offset inside 40m chunk (0..40) */
@@ -171,8 +172,8 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
         roofJumpArc: [false, true, false],
       },
       {
-        // 6.0m intentional jump gap between z=10 (back=16.75) and z=29.5 (front=22.75)
-        zOffset: 29.5,
+        // 5.2m forgiving jump gap between z=10 (back=16.75) and z=28.7 (front=21.95)
+        zOffset: 28.7,
         lanes: ['train', 'train', 'low'],
         roofCoins: [true, true, false],
         roofJumpArc: [true, false, false],
@@ -191,7 +192,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
         roofJumpArc: [true, false, false],
       },
       {
-        zOffset: 29.5,
+        zOffset: 28.7,
         lanes: ['train', 'train', 'coins'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
@@ -224,16 +225,36 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // Staggered roof-to-roof zig-zag with jump arcs
+        // Staggered roof-to-roof zig-zag with generous jump arcs
         zOffset: 9.5,
         lanes: ['train', 'train', 'coins'],
         roofCoins: [true, false, false],
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 29.5,
+        zOffset: 28.2,
         lanes: ['low', 'train', 'train'],
         roofCoins: [false, true, true],
+        roofJumpArc: [false, false, true],
+      },
+    ],
+  },
+  {
+    id: 'd2_surf_chain_forward_chase',
+    difficulty: 2,
+    surfRole: 'chain',
+    rows: [
+      {
+        // Forward-moving express train cruising ahead in center lane (jump onto it & ride forward!)
+        zOffset: 10,
+        lanes: ['train', 'forward_train', 'coins'],
+        roofCoins: [true, true, false],
+        roofJumpArc: [true, false, false],
+      },
+      {
+        zOffset: 28.5,
+        lanes: ['train', 'empty', 'forward_train'],
+        roofCoins: [true, false, true],
         roofJumpArc: [false, false, true],
       },
     ],
@@ -251,10 +272,30 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 29.5,
+        zOffset: 28.2,
         lanes: ['train', 'train', 'oncoming_train'],
         roofCoins: [true, true, false],
         roofJumpArc: [true, false, false],
+      },
+    ],
+  },
+  {
+    id: 'd3_surf_chain_dual_flow',
+    difficulty: 3,
+    surfRole: 'chain',
+    rows: [
+      {
+        // Dual traffic flow: oncoming on left, forward-moving express on center, static on right!
+        zOffset: 9.5,
+        lanes: ['oncoming_train', 'forward_train', 'train'],
+        roofCoins: [false, true, true],
+        roofJumpArc: [false, true, true],
+      },
+      {
+        zOffset: 28.5,
+        lanes: ['train', 'empty', 'forward_train'],
+        roofCoins: [true, false, true],
+        roofJumpArc: [true, false, true],
       },
     ],
   },
@@ -271,7 +312,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 29.5,
+        zOffset: 28.2,
         lanes: ['train', 'train', 'train'],
         roofCoins: [true, true, true],
         roofJumpArc: [true, false, true],
@@ -290,7 +331,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 29.5,
+        zOffset: 28.7,
         lanes: ['train', 'train', 'train'],
         roofCoins: [true, true, true],
         roofJumpArc: [true, false, true],
@@ -329,7 +370,7 @@ export function validatePattern(pattern: ChunkPattern): boolean {
       }
       if (cell === 'ramp_train') {
         curRoofReachable[lane] = true;
-      } else if (cell === 'train' || cell === 'oncoming_train') {
+      } else if (cell === 'train' || cell === 'oncoming_train' || cell === 'forward_train') {
         // Reachable from previous row's roof on same or adjacent lane
         const fromRoof =
           prevRoofReachable[lane] ||

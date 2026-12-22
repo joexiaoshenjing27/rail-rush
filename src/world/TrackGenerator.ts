@@ -599,31 +599,49 @@ export class TrackGenerator {
           this._addCoinArc(chunk, lane, worldZ, 5);
         } else if (cell === 'low' || cell === 'high' || cell === 'wall') {
           this._addBarrier(chunk, lane, worldZ, cell);
-        } else if (cell === 'train' || cell === 'ramp_train' || cell === 'oncoming_train') {
+        } else if (
+          cell === 'train' ||
+          cell === 'ramp_train' ||
+          cell === 'oncoming_train' ||
+          cell === 'forward_train'
+        ) {
           const hasRamp = cell === 'ramp_train';
-          const moving = cell === 'oncoming_train';
-          const train = this.trainFactory.create(hasRamp, moving);
+          const isForward = cell === 'forward_train';
+          const isOncoming = cell === 'oncoming_train';
+          const direction: -1 | 0 | 1 = isOncoming ? -1 : isForward ? 1 : 0;
+          const moving = direction !== 0;
+          const train = this.trainFactory.create(hasRamp, moving, direction);
           train.lane = lane;
           train.x = CONFIG.LANE_X[lane];
-          train.z = moving ? worldZ + 14 : worldZ;
-          train.speed = moving ? 12 + Math.min(10, chunk.zStart * 0.006) : 0;
+          train.z = isOncoming ? worldZ + 14 : worldZ;
+          train.speed = isOncoming
+            ? 12 + Math.min(10, chunk.zStart * 0.006)
+            : isForward
+              ? 6.0 + Math.min(8.0, chunk.zStart * 0.004)
+              : 0;
           train.root.position.set(train.x, 0, train.z);
           chunk.trains.push(train);
 
           if (row.roofCoins?.[lane]) {
-            this._addCoinLine(
+            const coinStart = worldZ - 4.8;
+            const coinEnd = worldZ + 4.8;
+            const added = this._addCoinLine(
               chunk,
               lane,
-              worldZ - 4.5,
-              worldZ + 4.5,
-              2.5,
+              coinStart,
+              coinEnd,
+              2.2,
               CONFIG.TRAIN_HEIGHT + 0.95
             );
+            if (isForward) {
+              // Forward-moving train carries its roof coins along with it!
+              train.roofCoins.push(...added);
+            }
           }
 
           if (row.roofJumpArc?.[lane]) {
-            // Parabolic roof-to-roof jump coin arc guiding players across the 6m gap!
-            this._addRoofCoinArc(chunk, lane, worldZ + CONFIG.TRAIN_LENGTH * 0.5 + 3.0, 5);
+            // Parabolic roof-to-roof jump coin arc matched to the new longer jump distance
+            this._addRoofCoinArc(chunk, lane, worldZ + CONFIG.TRAIN_LENGTH * 0.5 + 2.6, 6);
           }
         }
       }
@@ -697,31 +715,43 @@ export class TrackGenerator {
     chunk.barriers.push(b);
   }
 
-  private _addCoinLine(chunk: TrackChunk, lane: number, zFrom: number, zTo: number, step: number, y: number): void {
+  private _addCoinLine(
+    chunk: TrackChunk,
+    lane: number,
+    zFrom: number,
+    zTo: number,
+    step: number,
+    y: number
+  ): CoinEntity[] {
     const x = CONFIG.LANE_X[lane];
+    const list: CoinEntity[] = [];
     for (let z = zFrom; z <= zTo; z += step) {
-      chunk.coins.push(this.pickups.acquireCoin(x, y, z));
+      const c = this.pickups.acquireCoin(x, y, z);
+      chunk.coins.push(c);
+      list.push(c);
     }
+    return list;
   }
 
   private _addCoinArc(chunk: TrackChunk, lane: number, zCenter: number, count: number): void {
     const x = CONFIG.LANE_X[lane];
-    const span = 8.0;
-    for (let i = 0; i < count; i++) {
-      const t = i / (count - 1);
+    const span = 9.6;
+    const arcCount = Math.max(count, 6);
+    for (let i = 0; i < arcCount; i++) {
+      const t = i / (arcCount - 1);
       const z = zCenter - span / 2 + t * span;
-      const y = 0.95 + Math.sin(t * Math.PI) * 1.75;
+      const y = 0.95 + Math.sin(t * Math.PI) * 2.05;
       chunk.coins.push(this.pickups.acquireCoin(x, y, z));
     }
   }
 
   private _addRoofCoinArc(chunk: TrackChunk, lane: number, zCenter: number, count: number): void {
     const x = CONFIG.LANE_X[lane];
-    const span = 7.2;
+    const span = 9.4;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const z = zCenter - span / 2 + t * span;
-      const y = CONFIG.TRAIN_HEIGHT + 0.85 + Math.sin(t * Math.PI) * 1.55;
+      const y = CONFIG.TRAIN_HEIGHT + 0.85 + Math.sin(t * Math.PI) * 1.95;
       chunk.coins.push(this.pickups.acquireCoin(x, y, z));
     }
   }
@@ -753,11 +783,12 @@ export class TrackGenerator {
       for (const t of chunk.trains) {
         if (t.moving && !t.disabled) {
           const distAhead = t.z - playerZ;
-          if (distAhead < CONFIG.ONCOMING_WARN_DISTANCE && distAhead > 0 && !t.warned) {
+          if (t.direction === -1 && distAhead < CONFIG.ONCOMING_WARN_DISTANCE && distAhead > 0 && !t.warned) {
             t.warned = true;
             onOncomingWarn?.();
           }
-          if (distAhead < 145 && distAhead > -20) {
+
+          if (t.direction === -1 && distAhead < 145 && distAhead > -20) {
             let nextZ = t.z - t.speed * dt;
             const nextFront = nextZ - t.length / 2;
 
@@ -772,10 +803,11 @@ export class TrackGenerator {
                 const minAllowedFront = otherBack + (other.hasRamp ? 1.2 : 0.85);
                 if (nextFront < minAllowedFront) {
                   nextZ = minAllowedFront + t.length / 2;
-                  if (other.moving) {
+                  if (other.moving && other.direction === -1) {
                     t.speed = Math.min(t.speed, other.speed);
                   } else {
                     t.moving = false;
+                    t.direction = 0;
                     t.speed = 0;
                   }
                   break;
@@ -785,6 +817,43 @@ export class TrackGenerator {
 
             t.z = nextZ;
             t.root.position.z = t.z;
+          } else if (t.direction === 1 && distAhead < 130 && distAhead > -25) {
+            // Forward-moving train (+Z): cruise ahead slower than the player so they can jump on & ride!
+            const oldZ = t.z;
+            let nextZ = t.z + t.speed * dt;
+            const nextBack = nextZ + t.length / 2;
+
+            // Prevent clipping into any train ahead along +Z inside the player's view
+            for (const other of allTrains) {
+              if (other === t || other.lane !== t.lane) continue;
+              if (other.z <= t.z || other.z > playerZ + 170) continue;
+              const otherFront = other.z - other.length / 2 - (other.hasRamp ? CONFIG.RAMP_LENGTH + 0.8 : 1.0);
+              if (nextBack > otherFront) {
+                nextZ = otherFront - t.length / 2;
+                if (other.moving && other.direction === 1) {
+                  t.speed = Math.min(t.speed, other.speed);
+                } else {
+                  t.moving = false;
+                  t.direction = 0;
+                  t.speed = 0;
+                }
+                break;
+              }
+            }
+
+            const dz = nextZ - oldZ;
+            t.z = nextZ;
+            t.root.position.z = t.z;
+
+            // Move coins attached to this forward-moving train roof right along with it
+            if (dz !== 0 && t.roofCoins.length > 0) {
+              for (const rc of t.roofCoins) {
+                if (!rc.collected) {
+                  rc.z += dz;
+                  rc.mesh.position.z = rc.z;
+                }
+              }
+            }
           }
         }
       }
@@ -818,7 +887,7 @@ export class TrackGenerator {
 
   getGroundHeight(x: number, z: number, currentY: number): number {
     let maxGround = 0;
-    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 0.7;
+    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 0.85;
 
     // Collect nearby active trains to detect both front-to-back coupled cars
     // and side-by-side adjacent train roofs (preventing falling into the gap).
@@ -842,8 +911,8 @@ export class TrackGenerator {
             }
           }
 
-          // Train roof
-          if (z >= frontZ - 0.3 && z <= backZ + 0.3 && onRoofBand) {
+          // Train roof (generous front/back lip forgiveness for crisp roof-to-roof jumps)
+          if (z >= frontZ - 0.55 && z <= backZ + 0.55 && onRoofBand) {
             maxGround = Math.max(maxGround, CONFIG.TRAIN_HEIGHT);
           }
         }

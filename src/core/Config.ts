@@ -10,10 +10,10 @@ export const CONFIG = {
   SPEED_STEP_MULTIPLIER: 1.08,
   MAX_SPEED: 34.0,
 
-  // Player physics
-  JUMP_VELOCITY: 12.0,
-  SNEAKER_JUMP_VELOCITY: 16.5,
-  GRAVITY: 40.0,
+  // Player physics (tuned for generous train-to-train roof jump distance & crisp hang-time)
+  JUMP_VELOCITY: 13.0,
+  SNEAKER_JUMP_VELOCITY: 17.0,
+  GRAVITY: 36.0,
   FAST_DROP_VELOCITY: -28.0,
   ROLL_DURATION: 0.6,
   PLAYER_STAND_HEIGHT: 1.8,

@@ -272,10 +272,10 @@ export class PlayerEntity {
       this.flipActive = false;
       this.flipProgress = 0;
     } else if (!this.isGrounded || this.y > groundY + 0.02) {
-      // Just stepped off a train roof edge without jumping -> grant brief coyote jump window
+      // Just stepped off a train roof edge without jumping -> grant generous coyote jump window
       if (this.isGrounded && this.y > groundY + 0.02 && this.vy <= 0) {
         this.isGrounded = false;
-        this.coyoteTimer = 0.12;
+        this.coyoteTimer = 0.16;
       } else if (this.coyoteTimer > 0) {
         this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
       }
