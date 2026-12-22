@@ -61,11 +61,11 @@ export function checkObstacleCollisions(
       if (b.disabled) continue;
       const minX = b.x - 1.02;
       const maxX = b.x + 1.02;
-      const minZ = b.z - 0.34;
-      const maxZ = b.z + 0.34;
+      const minZ = b.z - (b.type === 'low' ? 0.24 : 0.34);
+      const maxZ = b.z + (b.type === 'low' ? 0.24 : 0.34);
 
       let minY = 0;
-      let maxY: number = CONFIG.LOW_BARRIER_HEIGHT;
+      let maxY: number = CONFIG.LOW_BARRIER_HEIGHT - 0.2;
       if (b.type === 'high') {
         minY = CONFIG.HIGH_BARRIER_BOTTOM;
         maxY = CONFIG.HIGH_BARRIER_TOP;
@@ -82,8 +82,9 @@ export function checkObstacleCollisions(
         box.maxZ > minZ &&
         box.minZ < maxZ
       ) {
-        // Stepping onto / grazing the top of a barrier clears it cleanly — no stumble or slowdown
-        if (player.y >= maxY - 0.35) {
+        // Generous top clearance (especially on low barriers) so jumping never snags toes
+        const clearMargin = b.type === 'low' ? 0.4 : 0.35;
+        if (player.y >= maxY - clearMargin) {
           continue;
         }
 
