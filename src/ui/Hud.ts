@@ -43,11 +43,14 @@ export class HudView {
   }
 
   toast(message: string): void {
+    while (this.elToasts.children.length >= 2) {
+      this.elToasts.firstElementChild?.remove();
+    }
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = message;
     this.elToasts.appendChild(el);
-    window.setTimeout(() => el.remove(), 2600);
+    window.setTimeout(() => el.remove(), 1900);
   }
 
   clearToasts(): void {
