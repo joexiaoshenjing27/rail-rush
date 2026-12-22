@@ -5,6 +5,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { CONFIG } from '../core/Config';
+import { SeededRng } from '../core/SeededRng';
 import { MaterialLibrary } from '../render/Materials';
 import { THEMES } from '../render/Themes';
 import { CHUNK_PATTERNS, validatePattern, type ChunkPattern } from './ChunkPatterns';
@@ -49,8 +50,17 @@ export class TrackGenerator {
   private chunkIndex = 0;
   private distSincePowerup = 0;
   private nextPowerupDist = 280;
+  private distSinceSpecial = 0;
+  private nextSpecialDist = 120;
+  private surfChainRemaining = 0;
   private coinSpin = 0;
   private validPatterns: ChunkPattern[];
+  private surfChainPatterns: ChunkPattern[];
+  private rng = new SeededRng(0x5241494c);
+
+  /** Optional multiplayer mode hooks for spawning battle boxes or relay rescue beacons */
+  public spawnAttackBoxes = false;
+  public spawnRescueBeacons = false;
 
   constructor(scene: Scene, mats: MaterialLibrary, shadowGen: ShadowGenerator | null) {
     this.scene = scene;
@@ -58,21 +68,27 @@ export class TrackGenerator {
     this.trainFactory = new TrainFactory(scene, mats, shadowGen);
     this.obstacleFactory = new ObstacleFactory(scene, mats);
     this.pickups = new PickupFactory(scene, mats);
-    this.validPatterns = CHUNK_PATTERNS.filter(validatePattern);
+    const allValid = CHUNK_PATTERNS.filter(validatePattern);
+    this.surfChainPatterns = allValid.filter((p) => p.surfRole === 'chain');
+    this.validPatterns = allValid.filter((p) => p.surfRole !== 'chain');
     this.reset();
   }
 
-  reset(): void {
+  reset(seed?: number): void {
     for (const chunk of this.chunks) {
       this._disposeChunk(chunk);
     }
     this.chunks = [];
     this._clearAerialCoins();
 
+    this.rng = new SeededRng(seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
     this.nextChunkZ = -12; // Start slightly behind player at z=0
     this.chunkIndex = 0;
     this.distSincePowerup = 0;
     this.nextPowerupDist = 260;
+    this.distSinceSpecial = 0;
+    this.nextSpecialDist = 110;
+    this.surfChainRemaining = 0;
 
     while (this.nextChunkZ < CONFIG.LOOKAHEAD_DISTANCE) {
       this._spawnChunk(this.chunkIndex === 0);
@@ -112,7 +128,7 @@ export class TrackGenerator {
     let lane = 1;
     for (let i = 0; i < count; i++) {
       if (i > 0 && i % 8 === 0) {
-        lane = (lane + 1 + Math.floor(Math.random() * 2)) % 3;
+        lane = (lane + 1 + this.rng.int(2)) % 3;
       }
       const x = CONFIG.LANE_X[lane];
       const y = CONFIG.JETPACK_HEIGHT;
@@ -553,8 +569,21 @@ export class TrackGenerator {
 
   private _populateFromPattern(chunk: TrackChunk): void {
     const maxDiff: 1 | 2 | 3 = chunk.zStart < 250 ? 1 : chunk.zStart < 700 ? 2 : 3;
-    const pool = this.validPatterns.filter((p) => p.difficulty <= maxDiff);
-    const pattern = pool[Math.floor(Math.random() * pool.length)] || this.validPatterns[0];
+    let pattern: ChunkPattern;
+
+    if (this.surfChainRemaining > 0 && this.surfChainPatterns.length > 0) {
+      // Continue iconic multi-chunk continuous train-roof surfing wave!
+      const chainPool = this.surfChainPatterns.filter((p) => p.difficulty <= Math.max(2, maxDiff));
+      pattern = chainPool[this.rng.int(chainPool.length)] || this.surfChainPatterns[0];
+      this.surfChainRemaining -= 1;
+    } else {
+      const pool = this.validPatterns.filter((p) => p.difficulty <= maxDiff);
+      pattern = pool[this.rng.int(pool.length)] || this.validPatterns[0];
+      if (pattern.surfRole === 'entry') {
+        // Chain 1-2 additional nonstop train-surf chunks (80m-120m total)
+        this.surfChainRemaining = maxDiff >= 3 ? 2 : 1 + this.rng.int(2);
+      }
+    }
 
     for (const row of pattern.rows) {
       const worldZ = chunk.zStart + row.zOffset;
@@ -591,6 +620,11 @@ export class TrackGenerator {
               CONFIG.TRAIN_HEIGHT + 0.95
             );
           }
+
+          if (row.roofJumpArc?.[lane]) {
+            // Parabolic roof-to-roof jump coin arc guiding players across the 6m gap!
+            this._addRoofCoinArc(chunk, lane, worldZ + CONFIG.TRAIN_LENGTH * 0.5 + 3.0, 5);
+          }
         }
       }
     }
@@ -599,10 +633,10 @@ export class TrackGenerator {
     this.distSincePowerup += CONFIG.CHUNK_LENGTH;
     if (this.distSincePowerup >= this.nextPowerupDist) {
       this.distSincePowerup = 0;
-      this.nextPowerupDist = 250 + Math.random() * 150;
+      this.nextPowerupDist = 250 + this.rng.next() * 150;
 
-      const pType = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
-      const lane = Math.floor(Math.random() * 3);
+      const pType = POWERUP_TYPES[this.rng.int(POWERUP_TYPES.length)];
+      const lane = this.rng.int(3);
       const pz = chunk.zStart + 20;
       const hasTrainThere = chunk.trains.some(
         (t) => t.lane === lane && Math.abs(t.z - pz) < t.length * 0.65
@@ -610,6 +644,48 @@ export class TrackGenerator {
       const py = hasTrainThere ? CONFIG.TRAIN_HEIGHT + 1.15 : 1.15;
       chunk.powerups.push(this.pickups.createPowerup(pType, CONFIG.LANE_X[lane], py, pz));
     }
+
+    // Multiplayer special pickups (Battle interference crates / Relay rescue beacons)
+    if (this.spawnAttackBoxes || this.spawnRescueBeacons) {
+      this.distSinceSpecial += CONFIG.CHUNK_LENGTH;
+      if (this.distSinceSpecial >= this.nextSpecialDist) {
+        this.distSinceSpecial = 0;
+        this.nextSpecialDist = this.spawnRescueBeacons ? 75 : 115;
+        const lane = this.rng.int(3);
+        const pz = chunk.zStart + 22;
+        const hasTrainThere = chunk.trains.some(
+          (t) => t.lane === lane && Math.abs(t.z - pz) < t.length * 0.65
+        );
+        const py = hasTrainThere ? CONFIG.TRAIN_HEIGHT + 1.15 : 1.15;
+        const specialType: PowerupPickupType = this.spawnRescueBeacons ? 'rescue_beacon' : 'attack_box';
+        chunk.powerups.push(this.pickups.createPowerup(specialType, CONFIG.LANE_X[lane], py, pz));
+      }
+    }
+  }
+
+  /** Battle Mode: inject an opponent-sent low barrier 40m ahead with a red ground warning strip. */
+  spawnAttackBarrier(targetZ: number, lane: number): void {
+    const safeLane = Math.max(0, Math.min(2, lane));
+    const chunk = this.chunks.find((c) => targetZ >= c.zStart && targetZ <= c.zEnd) ?? this.chunks[this.chunks.length - 1];
+    if (!chunk) return;
+
+    const b = this.obstacleFactory.createBarrier('low');
+    b.lane = safeLane;
+    b.x = CONFIG.LANE_X[safeLane];
+    b.z = targetZ;
+    b.root.position.set(b.x, 0, b.z);
+
+    // Glowing red ground warning strip extending 10m in front of the dropped barrier
+    const warn = MeshBuilder.CreateBox(
+      `atkWarn_${Math.floor(targetZ)}_${safeLane}`,
+      { width: 2.0, height: 0.06, depth: 10.0 },
+      this.scene
+    );
+    warn.position.set(0, 0.05, -5.2);
+    warn.material = this.mats.createGlow('#ef4444', 0.65);
+    warn.parent = b.root;
+
+    chunk.barriers.push(b);
   }
 
   private _addBarrier(chunk: TrackChunk, lane: number, z: number, type: BarrierType): void {
@@ -639,6 +715,17 @@ export class TrackGenerator {
     }
   }
 
+  private _addRoofCoinArc(chunk: TrackChunk, lane: number, zCenter: number, count: number): void {
+    const x = CONFIG.LANE_X[lane];
+    const span = 7.2;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const z = zCenter - span / 2 + t * span;
+      const y = CONFIG.TRAIN_HEIGHT + 0.85 + Math.sin(t * Math.PI) * 1.55;
+      chunk.coins.push(this.pickups.acquireCoin(x, y, z));
+    }
+  }
+
   update(dt: number, playerZ: number, onOncomingWarn?: () => void): void {
     this.coinSpin += dt * 3.8;
 
@@ -654,6 +741,14 @@ export class TrackGenerator {
     }
 
     // Update moving trains, coins, powerups
+    // Collect all active trains once to prevent any moving train from clipping into another train in player view
+    const allTrains: TrainEntity[] = [];
+    for (const chunk of this.chunks) {
+      for (const t of chunk.trains) {
+        if (!t.disabled) allTrains.push(t);
+      }
+    }
+
     for (const chunk of this.chunks) {
       for (const t of chunk.trains) {
         if (t.moving && !t.disabled) {
@@ -663,7 +758,32 @@ export class TrackGenerator {
             onOncomingWarn?.();
           }
           if (distAhead < 145 && distAhead > -20) {
-            t.z -= t.speed * dt;
+            let nextZ = t.z - t.speed * dt;
+            const nextFront = nextZ - t.length / 2;
+
+            // Never allow a moving train to clip through another train (e.g. a ramp train) inside the player's camera view!
+            // Camera sits at playerZ - 7, train half-length is 6.75m -> protect everything with z > playerZ - 20.
+            if (nextZ > playerZ - 20) {
+              for (const other of allTrains) {
+                if (other === t || other.lane !== t.lane) continue;
+                // Only check trains ahead in travel direction (-Z) that are still inside the camera's view
+                if (other.z >= t.z || other.z < playerZ - 20) continue;
+                const otherBack = other.z + other.length / 2;
+                const minAllowedFront = otherBack + (other.hasRamp ? 1.2 : 0.85);
+                if (nextFront < minAllowedFront) {
+                  nextZ = minAllowedFront + t.length / 2;
+                  if (other.moving) {
+                    t.speed = Math.min(t.speed, other.speed);
+                  } else {
+                    t.moving = false;
+                    t.speed = 0;
+                  }
+                  break;
+                }
+              }
+            }
+
+            t.z = nextZ;
             t.root.position.z = t.z;
           }
         }
@@ -748,7 +868,8 @@ export class TrackGenerator {
           if (Math.abs(a.x - b.x) > 0.3) continue;
           const bFront = b.z - b.length / 2;
           const gap = bFront - aBack;
-          if (gap >= -0.5 && gap <= 6.0 && z <= bFront + 0.5) {
+          // Auto-bridge only tightly coupled cars (<=2.2m gap); wider 5.5-7.5m surf gaps require jumping!
+          if (gap >= -0.5 && gap <= 2.2 && z <= bFront + 0.5) {
             return CONFIG.TRAIN_HEIGHT;
           }
         }
@@ -770,5 +891,34 @@ export class TrackGenerator {
     }
 
     return maxGround;
+  }
+
+  /** Returns info about train roof(s) directly under or beside the player for surf & achievement detection. */
+  getRoofContext(x: number, z: number, y: number): { onRoof: boolean; onMovingTrain: boolean; hasTwinRoof: boolean } {
+    if (y < CONFIG.TRAIN_HEIGHT - 0.55) {
+      return { onRoof: false, onMovingTrain: false, hasTwinRoof: false };
+    }
+    let onRoof = false;
+    let onMovingTrain = false;
+    const activeLanes = new Set<number>();
+
+    for (const chunk of this.chunks) {
+      for (const t of chunk.trains) {
+        if (t.disabled) continue;
+        const frontZ = t.z - t.length / 2 - 0.4;
+        const backZ = t.z + t.length / 2 + 0.4;
+        if (z < frontZ || z > backZ) continue;
+        activeLanes.add(t.lane);
+        if (Math.abs(x - t.x) <= 1.25) {
+          onRoof = true;
+          if (t.moving) onMovingTrain = true;
+        }
+      }
+    }
+
+    const hasTwinRoof =
+      (activeLanes.has(0) && activeLanes.has(1)) ||
+      (activeLanes.has(1) && activeLanes.has(2));
+    return { onRoof, onMovingTrain, hasTwinRoof };
   }
 }

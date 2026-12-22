@@ -1,10 +1,24 @@
 import { CONFIG, CHARACTERS } from '../core/Config';
+import { getDailyDateString } from '../core/SeededRng';
 import type { SaveManager, UpgradeKey } from '../core/Save';
 import type { AudioManager } from '../core/Audio';
 import { POWERUP_META } from '../systems/Powerups';
+import { ACHIEVEMENTS } from '../systems/Achievements';
+import type {
+  DailyLeaderboardEntry,
+  MultiplayerMode,
+  RoomPlayerInfo,
+  RoomSnapshot,
+} from '../net/NetClient';
 import { HudView } from './Hud';
 
 const UPGRADE_KEYS: readonly UpgradeKey[] = ['magnet', 'jetpack', 'sneakers', 'multiplier'];
+
+const MP_MODE_LABELS: Record<MultiplayerMode, string> = {
+  race: '👻 幽灵竞速',
+  battle: '⚡ 道具对抗',
+  relay: '🤝 双人接力',
+};
 
 export interface MenuActions {
   onPlay: () => void;
@@ -18,6 +32,15 @@ export interface MenuActions {
   onQualityChange: () => void;
   onCharacterChange: () => void;
   onSaveImported: () => void;
+  onMpCreateRoom: (name: string, mode: MultiplayerMode) => void;
+  onMpJoinRoom: (code: string, name: string) => void;
+  onMpLeaveRoom: () => void;
+  onMpToggleReady: () => void;
+  onMpSetMode: (mode: MultiplayerMode) => void;
+  onMpStartMatch: () => void;
+  onDailyOpen: () => void;
+  onDailyPickGhost: (entry: DailyLeaderboardEntry | null) => void;
+  onDailyStart: (name: string) => void;
 }
 
 export class MenusController {
@@ -42,6 +65,23 @@ export class MenusController {
   private elMenuBoards = document.getElementById('menu-boards')!;
   private elMenuHigh = document.getElementById('menu-highscore')!;
   private elMenuMult = document.getElementById('menu-mult-badge')!;
+  private elMenuAch = document.getElementById('menu-ach-badge')!;
+
+  private elMpNickname = document.getElementById('mp-nickname') as HTMLInputElement;
+  private elMpCodeInput = document.getElementById('mp-room-code-input') as HTMLInputElement;
+  private elMpEntry = document.getElementById('mp-room-entry')!;
+  private elMpLobby = document.getElementById('mp-room-lobby')!;
+  private elMpLobbyCode = document.getElementById('mp-lobby-code')!;
+  private elMpLobbyModePill = document.getElementById('mp-lobby-mode-pill')!;
+  private elMpHostModes = document.getElementById('mp-lobby-host-modes')!;
+  private elMpPlayers = document.getElementById('mp-lobby-players')!;
+  private elBtnMpStart = document.getElementById('btn-mp-start') as HTMLButtonElement;
+  private elBtnMpReady = document.getElementById('btn-mp-ready') as HTMLButtonElement;
+  private elDailyDate = document.getElementById('daily-date-label')!;
+  private elDailyGhostPill = document.getElementById('daily-selected-ghost')!;
+  private elDailyList = document.getElementById('daily-leaderboard-list')!;
+  private elGoMpRankings = document.getElementById('gameover-mp-rankings')!;
+  private selectedCreateMode: MultiplayerMode = 'race';
 
   private elReviveCount = document.getElementById('revive-countdown')!;
   private elReviveCost = document.getElementById('revive-cost')!;
@@ -79,11 +119,78 @@ export class MenusController {
 
   private _bindEvents(): void {
     document.getElementById('btn-play')!.addEventListener('click', () => this.actions.onPlay());
+    document.getElementById('btn-multiplayer')!.addEventListener('click', () => this.openModal('modal-multiplayer'));
     document.getElementById('btn-shop')!.addEventListener('click', () => this.openModal('modal-shop'));
     document.getElementById('btn-missions')!.addEventListener('click', () => this.openModal('modal-missions'));
+    document.getElementById('btn-achievements')!.addEventListener('click', () => this.openModal('modal-achievements'));
     document.getElementById('btn-characters')!.addEventListener('click', () => this.openModal('modal-characters'));
     document.getElementById('btn-controls')!.addEventListener('click', () => this.openModal('modal-controls'));
     document.getElementById('btn-settings')!.addEventListener('click', () => this.openModal('modal-settings'));
+
+    // Multiplayer modal bindings
+    this.elMpNickname.value = this.save.data.playerName || '';
+    this.elMpNickname.addEventListener('change', () => {
+      this.save.data.playerName = this.elMpNickname.value.trim().slice(0, 12);
+      this.save.save();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-mp-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.mpTab;
+        document.querySelectorAll<HTMLButtonElement>('[data-mp-tab]').forEach((t) => {
+          t.classList.toggle('active', t === tab);
+        });
+        document.getElementById('mp-pane-room')!.classList.toggle('hidden', target !== 'room');
+        document.getElementById('mp-pane-daily')!.classList.toggle('hidden', target !== 'daily');
+        if (target === 'daily') {
+          this.elDailyDate.textContent = getDailyDateString();
+          this.actions.onDailyOpen();
+        }
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-mp-mode]').forEach((card) => {
+      card.addEventListener('click', () => {
+        this.selectedCreateMode = (card.dataset.mpMode as MultiplayerMode) || 'race';
+        document.querySelectorAll<HTMLButtonElement>('[data-mp-mode]').forEach((c) => {
+          c.classList.toggle('selected', c === card);
+        });
+      });
+    });
+
+    document.getElementById('btn-mp-create')!.addEventListener('click', () => {
+      this.actions.onMpCreateRoom(this._getPlayerName(), this.selectedCreateMode);
+    });
+    document.getElementById('btn-mp-join')!.addEventListener('click', () => {
+      const code = this.elMpCodeInput.value.trim().toUpperCase();
+      if (code.length < 2) {
+        this.hud.toast('请输入 4 位房间码');
+        return;
+      }
+      this.actions.onMpJoinRoom(code, this._getPlayerName());
+    });
+    document.getElementById('btn-mp-copy')!.addEventListener('click', () => {
+      const code = this.elMpLobbyCode.textContent || '';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).then(
+          () => this.hud.toast(`📋 房间码 ${code} 已复制`),
+          () => this.hud.toast(`房间码：${code}`)
+        );
+      } else {
+        this.hud.toast(`房间码：${code}`);
+      }
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-host-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.actions.onMpSetMode((btn.dataset.hostMode as MultiplayerMode) || 'race');
+      });
+    });
+    this.elBtnMpStart.addEventListener('click', () => this.actions.onMpStartMatch());
+    this.elBtnMpReady.addEventListener('click', () => this.actions.onMpToggleReady());
+    document.getElementById('btn-mp-leave')!.addEventListener('click', () => this.actions.onMpLeaveRoom());
+    document.getElementById('btn-daily-start')!.addEventListener('click', () => {
+      this.actions.onDailyStart(this._getPlayerName());
+    });
 
     document.getElementById('btn-pause')!.addEventListener('click', () => this.actions.onPause());
     document.getElementById('btn-mute')!.addEventListener('click', () => this.actions.onToggleMute());
@@ -214,6 +321,95 @@ export class MenusController {
     this.elMenuBoards.textContent = String(d.hoverboards);
     this.elMenuHigh.textContent = d.highScore.toLocaleString();
     this.elMenuMult.textContent = `x${d.scoreMultiplierLevel}`;
+    this.elMenuAch.textContent = `${d.achievements.length}/${ACHIEVEMENTS.length}`;
+  }
+
+  private _getPlayerName(): string {
+    const val = this.elMpNickname.value.trim().slice(0, 12);
+    if (val) {
+      this.save.data.playerName = val;
+      this.save.save();
+      return val;
+    }
+    return this.save.data.playerName || '疾跑者';
+  }
+
+  renderMpLobby(room: RoomSnapshot | null, myId: string): void {
+    if (!room) {
+      this.elMpEntry.classList.remove('hidden');
+      this.elMpLobby.classList.add('hidden');
+      return;
+    }
+    this.elMpEntry.classList.add('hidden');
+    this.elMpLobby.classList.remove('hidden');
+    this.elMpLobbyCode.textContent = room.code;
+    this.elMpLobbyModePill.textContent = MP_MODE_LABELS[room.mode] ?? room.mode;
+
+    const isHost = room.hostId === myId;
+    this.elMpHostModes.classList.toggle('hidden', !isHost);
+    this.elMpHostModes.querySelectorAll<HTMLButtonElement>('[data-host-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.hostMode === room.mode);
+    });
+
+    const me = room.players.find((p) => p.id === myId);
+    this.elBtnMpStart.classList.toggle('hidden', !isHost);
+    this.elBtnMpReady.classList.toggle('hidden', isHost);
+    if (me && !isHost) {
+      this.elBtnMpReady.textContent = me.ready ? '取消准备' : '✓ 准备';
+    }
+
+    this.elMpPlayers.innerHTML = room.players
+      .map((p) => {
+        const badge = p.isHost ? '👑 房主' : p.ready ? '✅ 已准备' : '⏳ 等待中';
+        const meTag = p.id === myId ? ' (你)' : '';
+        return `<div class="mp-player-item"><span>${p.name}${meTag}</span><span>${badge}</span></div>`;
+      })
+      .join('');
+  }
+
+  renderDailyLeaderboard(entries: DailyLeaderboardEntry[], selectedGhostId: string | null): void {
+    this.elDailyDate.textContent = getDailyDateString();
+    if (!entries.length) {
+      this.elDailyList.innerHTML = '<div class="modal-tip">今日暂无记录，快来跑出第一名并留下你的幽灵回放！</div>';
+      return;
+    }
+    this.elDailyList.innerHTML = entries
+      .map((e, idx) => {
+        const picked = selectedGhostId === e.id;
+        const btn = e.hasReplay
+          ? `<button class="btn-ghost-pick" data-ghost-id="${e.id}">${picked ? '✓ 已选幽灵' : '👻 挑战幽灵'}</button>`
+          : '';
+        return `
+          <div class="daily-row">
+            <div class="daily-row-left">
+              <span class="daily-rank-num">#${idx + 1}</span>
+              <span>${e.name}</span>
+              <span style="color:#475569;font-size:12px;">${e.score.toLocaleString()}分 · ${e.distance}m</span>
+            </div>
+            ${btn}
+          </div>`;
+      })
+      .join('');
+
+    this.elDailyList.querySelectorAll<HTMLButtonElement>('[data-ghost-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.ghostId!;
+        const entry = entries.find((x) => x.id === id) || null;
+        this.actions.onDailyPickGhost(selectedGhostId === id ? null : entry);
+      });
+    });
+  }
+
+  setDailySelectedGhost(entry: DailyLeaderboardEntry | null): void {
+    if (!entry) {
+      this.elDailyGhostPill.classList.add('hidden');
+      return;
+    }
+    this.elDailyGhostPill.classList.remove('hidden');
+    this.elDailyGhostPill.innerHTML = `<span>👻 当前挑战幽灵：${entry.name} (${entry.score.toLocaleString()}分)</span><button class="btn-copy-code" id="btn-clear-daily-ghost">取消</button>`;
+    document.getElementById('btn-clear-daily-ghost')?.addEventListener('click', () => {
+      this.actions.onDailyPickGhost(null);
+    });
   }
 
   showMainMenu(): void {
@@ -259,6 +455,10 @@ export class MenusController {
     runCoins: number;
     distance: number;
     isNewRecord: boolean;
+    mpRankings?: RoomPlayerInfo[];
+    myId?: string;
+    relaySummary?: { teamDist: number; teamScore: number } | null;
+    dailyRankText?: string | null;
   }): void {
     this.elOverlayRevive.classList.add('hidden');
     this.hud.setVisible(false, this.save.data.settings.showFps);
@@ -267,6 +467,27 @@ export class MenusController {
     this.elGoBest.textContent = opts.best.toLocaleString();
     this.elGoCoins.textContent = `+${opts.runCoins}`;
     this.elGoDist.textContent = `${opts.distance}m`;
+
+    if (opts.mpRankings && opts.mpRankings.length > 0) {
+      const header = opts.relaySummary
+        ? `<div class="go-mp-row" style="color:#16a34a;"><span>🤝 双人接力合计</span><span>${opts.relaySummary.teamScore.toLocaleString()}分 · ${opts.relaySummary.teamDist}m</span></div>`
+        : '';
+      this.elGoMpRankings.innerHTML =
+        header +
+        opts.mpRankings
+          .map((p, i) => {
+            const isMe = p.id === opts.myId;
+            return `<div class="go-mp-row${isMe ? ' is-me' : ''}"><span>#${i + 1} ${p.name}${isMe ? ' (你)' : ''}</span><span>${p.score.toLocaleString()}分 · ${p.dist}m</span></div>`;
+          })
+          .join('');
+      this.elGoMpRankings.classList.remove('hidden');
+    } else if (opts.dailyRankText) {
+      this.elGoMpRankings.innerHTML = `<div class="go-mp-row is-me"><span>📅 每日挑战</span><span>${opts.dailyRankText}</span></div>`;
+      this.elGoMpRankings.classList.remove('hidden');
+    } else {
+      this.elGoMpRankings.classList.add('hidden');
+    }
+
     this.elOverlayGameOver.classList.remove('hidden');
     this.refreshMenuStats();
   }
@@ -280,9 +501,40 @@ export class MenusController {
     document.body.classList.add('modal-open');
     if (modalId === 'modal-shop') this.renderShop();
     if (modalId === 'modal-missions') this.renderMissions();
+    if (modalId === 'modal-achievements') this.renderAchievements();
     if (modalId === 'modal-characters') this.renderCharacters();
     if (modalId === 'modal-settings') this.syncSettingsUI();
+    if (modalId === 'modal-multiplayer') {
+      this.elMpNickname.value = this.save.data.playerName || '';
+      this.elDailyDate.textContent = getDailyDateString();
+    }
     modal.classList.remove('hidden');
+  }
+
+  renderAchievements(): void {
+    const unlockedSet = new Set(this.save.data.achievements);
+    const hiddenTotal = ACHIEVEMENTS.filter((a) => a.category === 'hidden').length;
+    const hiddenUnlocked = ACHIEVEMENTS.filter((a) => a.category === 'hidden' && unlockedSet.has(a.id)).length;
+    document.getElementById('ach-count-val')!.textContent = `${unlockedSet.size} / ${ACHIEVEMENTS.length}`;
+    document.getElementById('ach-hidden-val')!.textContent = `${hiddenUnlocked} / ${hiddenTotal}`;
+
+    document.getElementById('achievements-list')!.innerHTML = ACHIEVEMENTS.map((a) => {
+      const done = unlockedSet.has(a.id);
+      const isHiddenLocked = a.category === 'hidden' && !done;
+      const icon = isHiddenLocked ? '❓' : a.icon;
+      const title = isHiddenLocked ? '??? 隐藏彩蛋成就' : a.title;
+      const desc = isHiddenLocked ? (a.hiddenHint || '探索赛道中的奇妙机制以解锁…') : a.desc;
+      const reward = `★${a.rewardCoins}${a.rewardKeys ? ` + 🔑${a.rewardKeys}` : ''}`;
+      return `
+        <div class="ach-card ${done ? 'unlocked' : isHiddenLocked ? 'locked-hidden' : ''}">
+          <div class="ach-icon">${icon}</div>
+          <div class="ach-info">
+            <div class="ach-title">${done ? '✅ ' : ''}${title}</div>
+            <div class="ach-desc">${desc}</div>
+          </div>
+          <div class="ach-reward">${done ? '已领取' : reward}</div>
+        </div>`;
+    }).join('');
   }
 
   closeModal(): void {

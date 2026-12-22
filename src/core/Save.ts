@@ -28,6 +28,8 @@ export interface SaveData {
   missionSet: number;
   missions: MissionItem[];
   scoreMultiplierLevel: number;
+  achievements: string[];
+  playerName: string;
   characters: {
     unlocked: string[];
     selected: string;
@@ -66,6 +68,8 @@ export function createDefaultSave(): SaveData {
     missionSet: 1,
     missions: [],
     scoreMultiplierLevel: 1,
+    achievements: [],
+    playerName: '',
     characters: {
       unlocked: ['kai'],
       selected: 'kai',
@@ -109,6 +113,10 @@ function sanitizeSave(incoming: Partial<SaveData> | null | undefined): SaveData 
     missionSet: Math.max(1, Math.floor(Number(incoming.missionSet) || 1)),
     missions: Array.isArray(incoming.missions) ? incoming.missions : [],
     scoreMultiplierLevel: Math.min(30, Math.max(1, Math.floor(Number(incoming.scoreMultiplierLevel) || 1))),
+    achievements: Array.isArray(incoming.achievements)
+      ? Array.from(new Set(incoming.achievements.filter((x): x is string => typeof x === 'string')))
+      : [],
+    playerName: typeof incoming.playerName === 'string' ? incoming.playerName.trim().slice(0, 12) : '',
     characters: {
       unlocked: ['kai'],
       selected: 'kai',

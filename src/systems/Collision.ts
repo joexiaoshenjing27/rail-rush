@@ -36,8 +36,9 @@ export function checkObstacleCollisions(
         box.maxZ > frontZ &&
         box.minZ < backZ
       ) {
-        // Safe on top of roof (tight enough to block clipping through the front windshield)
-        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.45) continue;
+        // Safe on top of roof (slightly more forgiving on moving oncoming trains for crisp roof-to-roof surfing)
+        const roofMargin = t.moving ? 0.58 : 0.45;
+        if (player.y >= CONFIG.TRAIN_HEIGHT - roofMargin) continue;
         // Safe transitioning off ramp onto front of roof
         if (t.hasRamp && player.z < frontZ + 1.4 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
 

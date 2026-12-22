@@ -9,6 +9,7 @@ import type { InputManager, GameplayAction } from '../core/Input';
 export interface PlayerCallbacks {
   onLaneSwitch?: () => void;
   onJump?: () => void;
+  onCoyoteJump?: () => void;
   onLand?: (fastDrop: boolean) => void;
   onRoll?: () => void;
   onWallStumble?: () => void;
@@ -42,6 +43,8 @@ export class PlayerEntity {
   public z = 0;
   public vy = 0;
   public isGrounded = true;
+  /** Brief grace window after running off a train roof edge so roof-to-roof jumps feel crisp */
+  private coyoteTimer = 0;
 
   public isRolling = false;
   public rollTimer = 0;
@@ -92,6 +95,7 @@ export class PlayerEntity {
     this.z = 0;
     this.vy = 0;
     this.isGrounded = true;
+    this.coyoteTimer = 0;
 
     this.isRolling = false;
     this.rollTimer = 0;
@@ -148,16 +152,19 @@ export class PlayerEntity {
 
     if (action === 'jump') {
       if (this.isJetpack) return true;
-      if (!this.isGrounded) return false; // buffer until landing
+      if (!this.isGrounded && this.coyoteTimer <= 0) return false; // buffer until landing
+      const usedCoyote = !this.isGrounded && this.coyoteTimer > 0;
       this.isRolling = false;
       this.rollTimer = 0;
       this.pendingRollAfterDrop = false;
       this.wasFastDrop = false;
+      this.coyoteTimer = 0;
       this.vy = this.hasSneakers ? CONFIG.SNEAKER_JUMP_VELOCITY : CONFIG.JUMP_VELOCITY;
       this.isGrounded = false;
       this.flipActive = this.hasSneakers;
       this.flipProgress = 0;
       cb.onJump?.();
+      if (usedCoyote) cb.onCoyoteJump?.();
       return true;
     }
 
@@ -260,10 +267,19 @@ export class PlayerEntity {
       this.y += (CONFIG.JETPACK_HEIGHT - this.y) * Math.min(1, dt * 8);
       this.vy = 0;
       this.isGrounded = false;
+      this.coyoteTimer = 0;
       this.isRolling = false;
       this.flipActive = false;
       this.flipProgress = 0;
     } else if (!this.isGrounded || this.y > groundY + 0.02) {
+      // Just stepped off a train roof edge without jumping -> grant brief coyote jump window
+      if (this.isGrounded && this.y > groundY + 0.02 && this.vy <= 0) {
+        this.isGrounded = false;
+        this.coyoteTimer = 0.12;
+      } else if (this.coyoteTimer > 0) {
+        this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+      }
+
       this.vy -= CONFIG.GRAVITY * dt;
       this.y += this.vy * dt;
       if (this.flipActive) {
@@ -273,6 +289,7 @@ export class PlayerEntity {
         this.y = groundY;
         this.vy = 0;
         this.isGrounded = true;
+        this.coyoteTimer = 0;
         this.flipActive = false;
         this.flipProgress = 0;
         const fast = this.wasFastDrop;
@@ -288,6 +305,7 @@ export class PlayerEntity {
       this.y = groundY;
       this.vy = 0;
       this.isGrounded = true;
+      this.coyoteTimer = 0;
     }
 
     // Roll timer

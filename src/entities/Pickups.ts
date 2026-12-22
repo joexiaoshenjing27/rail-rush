@@ -17,7 +17,9 @@ export type PowerupPickupType =
   | 'multiplier'
   | 'mystery'
   | 'hoverboard'
-  | 'key';
+  | 'key'
+  | 'attack_box'
+  | 'rescue_beacon';
 
 export interface CoinEntity {
   mesh: InstancedMesh;
@@ -508,7 +510,7 @@ export class PickupFactory {
       tooth2.position.set(0.1, -0.2, 0);
       tooth2.material = glowMat;
       tooth2.parent = root;
-    } else {
+    } else if (type === 'hoverboard') {
       // Sculpted Neon Hoverboard Pickup
       const pink = this.mats.getToon('#ec4899', 0.32);
       const cyan = this.mats.createGlow('#22d3ee');
@@ -550,6 +552,48 @@ export class PickupFactory {
         thruster.material = cyan;
         thruster.parent = tilt;
       }
+    } else if (type === 'attack_box') {
+      // Battle mode interference crate: glowing violet cube with amber lightning bands
+      const purple = this.mats.getToon('#9333ea', 0.26);
+      const amber = this.mats.createGlow('#f59e0b');
+      const box = MeshBuilder.CreateBox(`atkBox_${id}`, { size: 0.82 }, this.scene);
+      box.rotation.set(0.35, 0.45, 0.2);
+      box.material = purple;
+      box.parent = root;
+      applyToonOutline(box, 0.028);
+
+      const band = MeshBuilder.CreateTorus(
+        `atkBand_${id}`,
+        { diameter: 1.05, thickness: 0.09, tessellation: 16 },
+        this.scene
+      );
+      band.rotation.x = Math.PI / 3;
+      band.material = amber;
+      band.parent = root;
+    } else if (type === 'rescue_beacon') {
+      // Co-op relay rescue beacon: bright emerald pulsing core + floating halo
+      const green = this.mats.createGlow('#22c55e');
+      const white = this.mats.getToon('#f8fafc', 0.25);
+      const core = MeshBuilder.CreateSphere(`resCore_${id}`, { diameter: 0.68, segments: 12 }, this.scene);
+      core.material = green;
+      core.parent = root;
+      applyToonOutline(core, 0.025);
+
+      const crossV = MeshBuilder.CreateBox(`resCV_${id}`, { width: 0.16, height: 0.48, depth: 0.72 }, this.scene);
+      crossV.material = white;
+      crossV.parent = root;
+      const crossH = MeshBuilder.CreateBox(`resCH_${id}`, { width: 0.48, height: 0.16, depth: 0.72 }, this.scene);
+      crossH.material = white;
+      crossH.parent = root;
+
+      const halo = MeshBuilder.CreateTorus(
+        `resHalo_${id}`,
+        { diameter: 1.08, thickness: 0.07, tessellation: 16 },
+        this.scene
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.material = green;
+      halo.parent = root;
     }
 
     return { root, type, x, y, z, collected: false };

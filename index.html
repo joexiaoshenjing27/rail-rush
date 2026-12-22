@@ -44,8 +44,19 @@
               <span id="hud-keys">0</span>
             </div>
           </div>
+          <!-- Compact live multiplayer / daily ghost rank list (non-obstructive top-right) -->
+          <div id="hud-mp-ranks" class="hud-mp-ranks hidden"></div>
         </div>
       </div>
+
+      <!-- Compact Relay Rescue Progress Pill (top center, only when teammate downed) -->
+      <div id="hud-relay-bar" class="hud-relay-bar hidden"></div>
+
+      <!-- 3-2-1 Sync Countdown Overlay -->
+      <div id="hud-countdown" class="hud-countdown hidden"></div>
+
+      <!-- Relay Spectate Bottom Pill -->
+      <div id="hud-spectate-bar" class="hud-spectate-bar hidden"></div>
 
       <!-- Active Powerup Timers (Left Side) -->
       <div id="hud-powerups"></div>
@@ -96,35 +107,155 @@
       <div class="menu-hero-spacer" aria-hidden="true"></div>
 
       <div class="menu-bottom-group">
-        <button class="btn-arcade btn-green btn-play" id="btn-play" data-nav="0">
-          <span class="play-icon" aria-hidden="true">▶</span>
-          <span>开始奔跑</span>
-          <span class="key-badge">Enter</span>
-        </button>
+        <div class="menu-cta-row">
+          <button class="btn-arcade btn-green btn-play" id="btn-play" data-nav="0">
+            <span class="play-icon" aria-hidden="true">▶</span>
+            <span>开始奔跑</span>
+            <span class="key-badge">Enter</span>
+          </button>
+          <button class="btn-arcade btn-blue btn-mp-entry" id="btn-multiplayer" data-nav="1">
+            <span class="play-icon" aria-hidden="true">🌐</span>
+            <span>联机 / 每日</span>
+          </button>
+        </div>
 
         <nav class="menu-dock" aria-label="主菜单功能">
-          <button class="dock-btn dock-orange" id="btn-shop" data-nav="1">
+          <button class="dock-btn dock-orange" id="btn-shop" data-nav="2">
             <span class="dock-icon" aria-hidden="true">🛒</span>
             <span class="dock-label">商店</span>
           </button>
-          <button class="dock-btn dock-purple" id="btn-missions" data-nav="2">
+          <button class="dock-btn dock-purple" id="btn-missions" data-nav="3">
             <span class="badge-mini" id="menu-mult-badge">x1</span>
             <span class="dock-icon" aria-hidden="true">🎯</span>
             <span class="dock-label">任务</span>
           </button>
-          <button class="dock-btn dock-cyan" id="btn-characters" data-nav="3">
+          <button class="dock-btn dock-amber" id="btn-achievements" data-nav="4">
+            <span class="badge-mini" id="menu-ach-badge">0/16</span>
+            <span class="dock-icon" aria-hidden="true">🏆</span>
+            <span class="dock-label">成就</span>
+          </button>
+          <button class="dock-btn dock-cyan" id="btn-characters" data-nav="5">
             <span class="dock-icon" aria-hidden="true">🏃</span>
             <span class="dock-label">角色</span>
           </button>
-          <button class="dock-btn dock-blue" id="btn-controls" data-nav="4">
+          <button class="dock-btn dock-blue" id="btn-controls" data-nav="6">
             <span class="dock-icon" aria-hidden="true">⌨</span>
             <span class="dock-label">键位</span>
           </button>
-          <button class="dock-btn dock-slate" id="btn-settings" data-nav="5">
+          <button class="dock-btn dock-slate" id="btn-settings" data-nav="7">
             <span class="dock-icon" aria-hidden="true">⚙</span>
             <span class="dock-label">设置</span>
           </button>
         </nav>
+      </div>
+    </div>
+
+    <!-- Multiplayer & Daily Challenge Modal -->
+    <div id="modal-multiplayer" class="modal hidden" role="dialog" aria-modal="true" aria-label="联机对战与每日挑战">
+      <div class="modal-card modal-mp-card">
+        <div class="modal-header">
+          <h2>🌐 同轨联机 & 每日挑战</h2>
+          <button class="btn-close" data-close-modal="modal-multiplayer" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="mp-name-row">
+            <label for="mp-nickname">跑者昵称</label>
+            <input type="text" id="mp-nickname" maxlength="12" placeholder="输入昵称（最多 12 字）" />
+          </div>
+
+          <div class="mp-tabs">
+            <button class="mp-tab active" data-mp-tab="room">⚡ 实时房间 (2-4人)</button>
+            <button class="mp-tab" data-mp-tab="daily">📅 每日挑战 & 幽灵榜</button>
+          </div>
+
+          <!-- Tab 1: Real-time Room -->
+          <div id="mp-pane-room" class="mp-pane">
+            <div id="mp-room-entry">
+              <div class="mp-mode-grid" id="mp-mode-picker">
+                <button class="mp-mode-card selected" data-mp-mode="race">
+                  <div class="mp-mode-title">👻 幽灵竞速</div>
+                  <div class="mp-mode-desc">2–4人同种子出发，存活更久或高分获胜</div>
+                </button>
+                <button class="mp-mode-card" data-mp-mode="battle">
+                  <div class="mp-mode-title">⚡ 道具对抗</div>
+                  <div class="mp-mode-desc">拾取干扰箱：路障投送 / 巡逻加速 / 金币劫掠</div>
+                </button>
+                <button class="mp-mode-card" data-mp-mode="relay">
+                  <div class="mp-mode-title">🤝 双人接力</div>
+                  <div class="mp-mode-desc">2人合作！队友被抓后集齐 5 个救援信号拉回</div>
+                </button>
+              </div>
+              <div class="mp-join-bar">
+                <button class="btn-arcade btn-green btn-sm" id="btn-mp-create">➕ 创建房间</button>
+                <div class="mp-code-join">
+                  <input type="text" id="mp-room-code-input" maxlength="6" placeholder="输入 4 位房间码" />
+                  <button class="btn-arcade btn-blue btn-sm" id="btn-mp-join">🚪 加入</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="mp-room-lobby" class="hidden">
+              <div class="mp-lobby-head">
+                <div>
+                  <span class="mp-code-label">房间码</span>
+                  <strong class="mp-code-big" id="mp-lobby-code">----</strong>
+                  <button class="btn-copy-code" id="btn-mp-copy">📋 复制</button>
+                </div>
+                <span class="mp-mode-pill" id="mp-lobby-mode-pill">👻 幽灵竞速</span>
+              </div>
+              <div id="mp-lobby-host-modes" class="mp-host-mode-row hidden">
+                <button class="btn-mode-chip" data-host-mode="race">👻 幽灵竞速</button>
+                <button class="btn-mode-chip" data-host-mode="battle">⚡ 道具对抗</button>
+                <button class="btn-mode-chip" data-host-mode="relay">🤝 双人接力</button>
+              </div>
+              <div id="mp-lobby-players" class="mp-players-list"></div>
+              <div class="mp-lobby-actions">
+                <button class="btn-arcade btn-green btn-sm hidden" id="btn-mp-start">▶ 开始对局</button>
+                <button class="btn-arcade btn-amber btn-sm hidden" id="btn-mp-ready">✓ 准备</button>
+                <button class="btn-arcade btn-slate btn-sm" id="btn-mp-leave">离开房间</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Daily Challenge -->
+          <div id="mp-pane-daily" class="mp-pane hidden">
+            <div class="daily-banner">
+              <div>
+                <div class="daily-title">📅 今日全服同轨挑战 · <span id="daily-date-label">----</span></div>
+                <div class="daily-sub">同一赛道种子，跑完自动上传成绩与幽灵回放</div>
+              </div>
+              <button class="btn-arcade btn-green btn-sm" id="btn-daily-start">▶ 开始挑战</button>
+            </div>
+            <div id="daily-selected-ghost" class="daily-ghost-pill hidden"></div>
+            <div id="daily-leaderboard-list" class="daily-lb-list">
+              <div class="modal-tip">正在加载今日排行榜…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Achievements Modal -->
+    <div id="modal-achievements" class="modal hidden" role="dialog" aria-modal="true" aria-label="成就墙">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>🏆 成就与隐藏彩蛋</h2>
+          <button class="btn-close" data-close-modal="modal-achievements" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="mission-banner">
+            <div class="mission-stat">
+              <div class="mission-banner-label">已解锁成就</div>
+              <div class="mission-banner-val" id="ach-count-val">0 / 16</div>
+            </div>
+            <div class="mission-banner-divider" aria-hidden="true"></div>
+            <div class="mission-stat">
+              <div class="mission-banner-label">隐藏彩蛋</div>
+              <div class="mission-banner-val" id="ach-hidden-val">0 / 6</div>
+            </div>
+          </div>
+          <div id="achievements-list" class="ach-list"></div>
+        </div>
       </div>
     </div>
 
@@ -311,6 +442,7 @@
         </div>
         <div class="dialog-body">
           <div id="gameover-new-record" class="new-record-badge hidden">🏆 新纪录！</div>
+          <div id="gameover-mp-rankings" class="gameover-mp-rankings hidden"></div>
           <div class="stats-grid">
             <div class="stat-box stat-score">
               <span class="stat-label">本局得分</span>

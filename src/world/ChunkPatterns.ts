@@ -15,11 +15,15 @@ export interface PatternRow {
   lanes: [CellType, CellType, CellType];
   /** Optional roof coins over train lanes */
   roofCoins?: [boolean, boolean, boolean];
+  /** Optional roof jump coin arc ahead of a train car to guide roof-to-roof jumps */
+  roofJumpArc?: [boolean, boolean, boolean];
 }
 
 export interface ChunkPattern {
   id: string;
   difficulty: 1 | 2 | 3;
+  /** 'entry' starts a multi-chunk train-surf wave; 'chain' continues roof-to-roof surfing */
+  surfRole?: 'entry' | 'chain';
   rows: PatternRow[];
 }
 
@@ -151,6 +155,148 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
       { zOffset: 27.2, lanes: ['train', 'wall', 'train'], roofCoins: [true, false, false] },
     ],
   },
+
+  // =========================================================================
+  // ICONIC TRAIN-SURF CHAINS (连续列车车顶连跳：斜坡上车 -> 跨缝/换道/迎面列车连跳)
+  // =========================================================================
+  {
+    id: 'd1_surf_entry_center',
+    difficulty: 1,
+    surfRole: 'entry',
+    rows: [
+      {
+        zOffset: 10,
+        lanes: ['coins', 'ramp_train', 'empty'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
+      },
+      {
+        // 6.0m intentional jump gap between z=10 (back=16.75) and z=29.5 (front=22.75)
+        zOffset: 29.5,
+        lanes: ['train', 'train', 'low'],
+        roofCoins: [true, true, false],
+        roofJumpArc: [true, false, false],
+      },
+    ],
+  },
+  {
+    id: 'd2_surf_entry_left',
+    difficulty: 2,
+    surfRole: 'entry',
+    rows: [
+      {
+        zOffset: 10,
+        lanes: ['ramp_train', 'empty', 'oncoming_train'],
+        roofCoins: [true, false, false],
+        roofJumpArc: [true, false, false],
+      },
+      {
+        zOffset: 29.5,
+        lanes: ['train', 'train', 'coins'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
+      },
+    ],
+  },
+  {
+    id: 'd2_surf_chain_twin_corridor',
+    difficulty: 2,
+    surfRole: 'chain',
+    rows: [
+      {
+        // Twin-Roof Coin Corridor: two coupled parallel trains BOTH lined with roof coins
+        // so players who master rapid A-D-A-D roof zigzag can sweep both lanes at once!
+        zOffset: 10,
+        lanes: ['train', 'train', 'coins'],
+        roofCoins: [true, true, false],
+      },
+      {
+        zOffset: 24.2,
+        lanes: ['train', 'train', 'low'],
+        roofCoins: [true, true, false],
+        roofJumpArc: [false, true, false],
+      },
+    ],
+  },
+  {
+    id: 'd2_surf_chain_stagger',
+    difficulty: 2,
+    surfRole: 'chain',
+    rows: [
+      {
+        // Staggered roof-to-roof zig-zag with jump arcs
+        zOffset: 9.5,
+        lanes: ['train', 'train', 'coins'],
+        roofCoins: [true, false, false],
+        roofJumpArc: [false, true, false],
+      },
+      {
+        zOffset: 29.5,
+        lanes: ['low', 'train', 'train'],
+        roofCoins: [false, true, true],
+        roofJumpArc: [false, false, true],
+      },
+    ],
+  },
+  {
+    id: 'd2_surf_chain_oncoming_wave',
+    difficulty: 2,
+    surfRole: 'chain',
+    rows: [
+      {
+        // Oncoming train in left lane drives clear toward -Z; right lane is clear for row 1 oncoming train
+        zOffset: 9.5,
+        lanes: ['oncoming_train', 'train', 'empty'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
+      },
+      {
+        zOffset: 29.5,
+        lanes: ['train', 'train', 'oncoming_train'],
+        roofCoins: [true, true, false],
+        roofJumpArc: [true, false, false],
+      },
+    ],
+  },
+  {
+    id: 'd3_surf_chain_express_river',
+    difficulty: 3,
+    surfRole: 'chain',
+    rows: [
+      {
+        // High-speed 3-lane continuous train river: oncoming trains lead in front so they never clip static cars
+        zOffset: 9.5,
+        lanes: ['oncoming_train', 'train', 'oncoming_train'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
+      },
+      {
+        zOffset: 29.5,
+        lanes: ['train', 'train', 'train'],
+        roofCoins: [true, true, true],
+        roofJumpArc: [true, false, true],
+      },
+    ],
+  },
+  {
+    id: 'd3_surf_entry_triple',
+    difficulty: 3,
+    surfRole: 'entry',
+    rows: [
+      {
+        zOffset: 10,
+        lanes: ['oncoming_train', 'ramp_train', 'oncoming_train'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
+      },
+      {
+        zOffset: 29.5,
+        lanes: ['train', 'train', 'train'],
+        roofCoins: [true, true, true],
+        roofJumpArc: [true, false, true],
+      },
+    ],
+  },
 ];
 
 function isGroundPassable(cell: CellType): boolean {
@@ -169,7 +315,8 @@ function isGroundPassable(cell: CellType): boolean {
  * valid lane (ground-passable or reachable roof continuity).
  */
 export function validatePattern(pattern: ChunkPattern): boolean {
-  let prevRoofReachable = [false, false, false];
+  // Surf chain chunks are entered from a preceding roof-surf chunk, so all 3 lanes are roof-reachable at entry
+  let prevRoofReachable = pattern.surfRole === 'chain' ? [true, true, true] : [false, false, false];
 
   for (const row of pattern.rows) {
     const curRoofReachable = [false, false, false];
@@ -182,7 +329,7 @@ export function validatePattern(pattern: ChunkPattern): boolean {
       }
       if (cell === 'ramp_train') {
         curRoofReachable[lane] = true;
-      } else if (cell === 'train') {
+      } else if (cell === 'train' || cell === 'oncoming_train') {
         // Reachable from previous row's roof on same or adjacent lane
         const fromRoof =
           prevRoofReachable[lane] ||
