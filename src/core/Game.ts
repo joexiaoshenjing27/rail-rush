@@ -14,6 +14,7 @@ import { SaveManager } from './Save';
 import { InputManager, type GameplayAction } from './Input';
 import { AudioManager } from './Audio';
 import { CurvedWorldState } from '../render/CurvedWorldPlugin';
+import { AssetLoader } from '../render/AssetLoader';
 import { MaterialLibrary } from '../render/Materials';
 import { ThemeManager } from '../render/Themes';
 import { TrackGenerator } from '../world/TrackGenerator';
@@ -28,6 +29,7 @@ import { MenusController } from '../ui/Menus';
 export class Game {
   public engine: Engine;
   public scene: Scene;
+  public assets: AssetLoader;
   public state = new StateMachine();
   public save: SaveManager;
   public input: InputManager;
@@ -62,9 +64,18 @@ export class Game {
   private camSwoopStartFov: number = CONFIG.MENU_CAM_FOV;
   private sunTargetDiffuse = new Color3(1.0, 0.95, 0.84);
 
-  constructor(engine: Engine, canvas: HTMLCanvasElement) {
+  /** Async factory: preloads all Blender .glb models before constructing world & entities. */
+  static async create(engine: Engine, canvas: HTMLCanvasElement): Promise<Game> {
+    const scene = new Scene(engine);
+    const assets = new AssetLoader(scene);
+    await assets.preloadAll();
+    return new Game(engine, canvas, scene, assets);
+  }
+
+  constructor(engine: Engine, canvas: HTMLCanvasElement, scene?: Scene, assets?: AssetLoader) {
     this.engine = engine;
-    this.scene = new Scene(engine);
+    this.scene = scene ?? new Scene(engine);
+    this.assets = assets ?? AssetLoader.getForScene(this.scene) ?? new AssetLoader(this.scene);
 
     this.save = new SaveManager();
     this.audio = new AudioManager(this.save);
