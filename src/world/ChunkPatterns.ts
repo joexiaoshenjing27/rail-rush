@@ -38,7 +38,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 1,
     rows: [
       { zOffset: 14, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 31, lanes: ['low', 'train', 'empty'], roofCoins: [false, true, false] },
+      { zOffset: 28.2, lanes: ['low', 'train', 'empty'], roofCoins: [false, true, false] },
     ],
   },
   {
@@ -80,7 +80,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 2,
     rows: [
       { zOffset: 13, lanes: ['ramp_train', 'train', 'coins'], roofCoins: [true, false, false] },
-      { zOffset: 31, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+      { zOffset: 27.2, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
     ],
   },
   {
@@ -105,7 +105,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 2,
     rows: [
       { zOffset: 13, lanes: ['empty', 'wall', 'ramp_train'], roofCoins: [false, false, true] },
-      { zOffset: 31, lanes: ['high', 'train', 'train'], roofCoins: [false, true, true] },
+      { zOffset: 27.2, lanes: ['high', 'train', 'train'], roofCoins: [false, true, true] },
     ],
   },
 
@@ -132,7 +132,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 3,
     rows: [
       { zOffset: 13, lanes: ['train', 'ramp_train', 'oncoming_train'], roofCoins: [false, true, false] },
-      { zOffset: 31, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+      { zOffset: 27.2, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
     ],
   },
   {
@@ -147,8 +147,8 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd3_canyon_run',
     difficulty: 3,
     rows: [
-      { zOffset: 13, lanes: ['train', 'high', 'train'] },
-      { zOffset: 31, lanes: ['ramp_train', 'wall', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 13, lanes: ['ramp_train', 'high', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 27.2, lanes: ['train', 'wall', 'train'], roofCoins: [true, false, false] },
     ],
   },
 ];

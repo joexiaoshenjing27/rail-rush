@@ -36,7 +36,7 @@ export function checkObstacleCollisions(
         box.minZ < backZ
       ) {
         // Safe on top of roof
-        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.6) continue;
+        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.75) continue;
         // Safe transitioning off ramp onto front of roof
         if (t.hasRamp && player.z < frontZ + 1.2 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
 

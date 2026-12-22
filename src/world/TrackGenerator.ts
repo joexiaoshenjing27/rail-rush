@@ -768,31 +768,74 @@ export class TrackGenerator {
 
   getGroundHeight(x: number, z: number, currentY: number): number {
     let maxGround = 0;
+    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 0.7;
+
+    // Collect nearby active trains to detect both front-to-back coupled cars
+    // and side-by-side adjacent train roofs (preventing falling into the gap).
+    const nearbyTrains: TrainEntity[] = [];
 
     for (const chunk of this.chunks) {
-      if (z < chunk.zStart - 18 || z > chunk.zEnd + 18) continue;
+      if (z < chunk.zStart - 20 || z > chunk.zEnd + 20) continue;
       for (const t of chunk.trains) {
         if (t.disabled) continue;
-        if (Math.abs(x - t.x) > 1.12) continue;
 
         const frontZ = t.z - t.length / 2;
         const backZ = t.z + t.length / 2;
 
-        // Ramp zone (-Z approach side of train)
-        if (t.hasRamp && z >= frontZ - CONFIG.RAMP_LENGTH && z <= frontZ) {
-          const frac = Math.max(0, Math.min(1, (z - (frontZ - CONFIG.RAMP_LENGTH)) / CONFIG.RAMP_LENGTH));
-          const rampY = frac * CONFIG.TRAIN_HEIGHT;
-          if (currentY >= rampY - 0.65) {
-            maxGround = Math.max(maxGround, rampY);
+        if (Math.abs(x - t.x) <= 1.12) {
+          // Ramp zone (-Z approach side of train)
+          if (t.hasRamp && z >= frontZ - CONFIG.RAMP_LENGTH && z <= frontZ) {
+            const frac = Math.max(0, Math.min(1, (z - (frontZ - CONFIG.RAMP_LENGTH)) / CONFIG.RAMP_LENGTH));
+            const rampY = frac * CONFIG.TRAIN_HEIGHT;
+            if (currentY >= rampY - 0.65) {
+              maxGround = Math.max(maxGround, rampY);
+            }
           }
-        }
 
-        // Train roof
-        if (z >= frontZ - 0.25 && z <= backZ + 0.25) {
-          if (currentY >= CONFIG.TRAIN_HEIGHT - 0.6) {
+          // Train roof
+          if (z >= frontZ - 0.3 && z <= backZ + 0.3 && onRoofBand) {
             maxGround = Math.max(maxGround, CONFIG.TRAIN_HEIGHT);
           }
         }
+
+        if (onRoofBand && Math.abs(x - t.x) <= 2.65 && z >= frontZ - 6.5 && z <= backZ + 6.5) {
+          nearbyTrains.push(t);
+        }
+      }
+    }
+
+    if (onRoofBand && maxGround < CONFIG.TRAIN_HEIGHT && nearbyTrains.length >= 2) {
+      // 1) Front-to-back bridge: never fall into the coupler gap between two adjacent cars in the same lane
+      for (let i = 0; i < nearbyTrains.length; i++) {
+        const a = nearbyTrains[i];
+        if (Math.abs(x - a.x) > 1.15) continue;
+        const aBack = a.z + a.length / 2;
+        if (z < aBack - 0.5) continue;
+
+        for (let j = 0; j < nearbyTrains.length; j++) {
+          if (i === j) continue;
+          const b = nearbyTrains[j];
+          if (Math.abs(a.x - b.x) > 0.3) continue;
+          const bFront = b.z - b.length / 2;
+          const gap = bFront - aBack;
+          if (gap >= -0.5 && gap <= 6.0 && z <= bFront + 0.5) {
+            return CONFIG.TRAIN_HEIGHT;
+          }
+        }
+      }
+
+      // 2) Side-by-side bridge: never fall into the narrow seam when switching between two adjacent lane train roofs
+      let leftX = -Infinity;
+      let rightX = Infinity;
+      for (const t of nearbyTrains) {
+        const frontZ = t.z - t.length / 2 - 0.5;
+        const backZ = t.z + t.length / 2 + 0.5;
+        if (z < frontZ || z > backZ) continue;
+        if (t.x < x && x - t.x <= 1.45) leftX = Math.max(leftX, t.x);
+        if (t.x > x && t.x - x <= 1.45) rightX = Math.min(rightX, t.x);
+      }
+      if (rightX - leftX <= 2.7) {
+        return CONFIG.TRAIN_HEIGHT;
       }
     }
 
