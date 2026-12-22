@@ -21,7 +21,6 @@ export class HudView {
   private elTheme = document.getElementById('hud-theme')!;
   private elFps = document.getElementById('hud-fps')!;
   private elPowerups = document.getElementById('hud-powerups')!;
-  private elDanger = document.getElementById('hud-danger')!;
   private elBtnMute = document.getElementById('btn-mute')!;
   private elToasts = document.getElementById('toast-container')!;
 
@@ -64,7 +63,7 @@ export class HudView {
     this.elBoards.textContent = String(snap.boards);
     this.elKeys.textContent = String(snap.keys);
     this.elTheme.textContent = snap.themeName;
-    this.elDanger.classList.toggle('hidden', !snap.inDanger);
+    this.elHud.classList.toggle('in-danger', snap.inDanger);
 
     this.elPowerups.innerHTML = snap.powerups
       .map((p) => {

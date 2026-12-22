@@ -318,7 +318,6 @@ export class Game {
     this.audio.playHoverboard();
     this._recordMission('hoverboards', 1);
     this._recordMission('powerups', 1);
-    this.ui.hud.toast('🛹 防撞滑板已启动（30秒）');
   }
 
   private _applyStumble(bounceBack: boolean): void {
@@ -448,8 +447,6 @@ export class Game {
     }
 
     const dur = this.powerups.activate(type);
-    const meta = POWERUP_META[type];
-    this.ui.hud.toast(`${meta.icon} ${meta.name} (${dur}秒)`);
 
     if (type === 'jetpack') {
       this.player.isJetpack = true;
@@ -507,10 +504,7 @@ export class Game {
       this.powerups.isActive('multiplier')
     );
 
-    const themeChanged = this.themes.update(dt, this.scoreSys.distance, CONFIG.THEME_SWITCH_DISTANCE);
-    if (themeChanged) {
-      this.ui.hud.toast(`🌆 进入区域：${this.themes.current.name}`);
-    }
+    this.themes.update(dt, this.scoreSys.distance, CONFIG.THEME_SWITCH_DISTANCE);
 
     this.powerups.update(dt, (expired) => {
       if (expired === 'jetpack') {
