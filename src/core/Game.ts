@@ -54,6 +54,7 @@ export class Game {
   private dyingTimer = 0;
   private cameraShake = 0;
   private roofMetersAcc = 0;
+  private camGroundY = 0;
   private camTarget = new Vector3();
   private camCurrentTarget = new Vector3();
   private menuCamTime = 0;
@@ -225,6 +226,7 @@ export class Game {
     this.speed = CONFIG.BASE_SPEED;
     this.revivesUsed = 0;
     this.roofMetersAcc = 0;
+    this.camGroundY = 0;
     this.cameraShake = 0;
 
     if (fromMenu) {
@@ -372,6 +374,7 @@ export class Game {
     this.player.y = 0;
     this.player.vy = 0;
     this.player.isGrounded = true;
+    this.camGroundY = 0;
     this.player.stumbleTimer = 0;
     this.player.caughtAnim = 0;
     this.player.chaser.setRetreat();
@@ -522,6 +525,7 @@ export class Game {
     this.player.hasHoverboard = this.powerups.isActive('hoverboard');
 
     const groundY = this.track.getGroundHeight(this.player.x, this.player.z, this.player.y);
+    this.camGroundY = groundY;
     this.player.update(dt, this.speed, groundY, this.input, {
       onLaneSwitch: () => this.audio.playLane(),
       onJump: () => {
@@ -632,9 +636,11 @@ export class Game {
     }
 
     const targetX = this.player.x * 0.65;
+    const airY = Math.max(0, this.player.y - this.camGroundY);
+    const roofBoost = Math.min(0.65, this.camGroundY * 0.2);
     const targetY = this.player.isJetpack
       ? this.player.y + 4.3
-      : this.player.y * 0.62 + CONFIG.CAM_OFFSET_Y;
+      : this.camGroundY + airY * 0.62 + CONFIG.CAM_OFFSET_Y + roofBoost;
     const targetZ = this.player.z + (this.player.isJetpack ? CONFIG.CAM_OFFSET_Z - 1.8 : CONFIG.CAM_OFFSET_Z);
 
     // Speed FOV scaling (0.95 -> 1.12 rad)
@@ -647,7 +653,7 @@ export class Game {
       speedRatio * (CONFIG.CAM_FOV_MAX - CONFIG.CAM_FOV_MIN) +
       (this.player.isJetpack ? 0.08 : 0);
 
-    this.camTarget.set(this.player.x * 0.35, this.player.y + 1.5, this.player.z + 11);
+    this.camTarget.set(this.player.x * 0.35, this.camGroundY + airY * 0.55 + 1.5, this.player.z + 11);
 
     if (this.camSwoopActive) {
       this.camSwoopTimer += dt;
