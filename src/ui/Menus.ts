@@ -96,7 +96,6 @@ export class MenusController {
 
   private elSetVolume = document.getElementById('set-volume') as HTMLInputElement;
   private elSetVolumeVal = document.getElementById('set-volume-val')!;
-  private elSetMusic = document.getElementById('set-music') as HTMLInputElement;
   private elSetSfx = document.getElementById('set-sfx') as HTMLInputElement;
   private elSetQuality = document.getElementById('set-quality') as HTMLSelectElement;
   private elSetFps = document.getElementById('set-fps') as HTMLInputElement;
@@ -222,11 +221,6 @@ export class MenusController {
       this.audio.applySettings();
       this.save.save();
     });
-    this.elSetMusic.addEventListener('change', () => {
-      this.save.data.settings.music = this.elSetMusic.checked;
-      this.audio.applySettings();
-      this.save.save();
-    });
     this.elSetSfx.addEventListener('change', () => {
       this.save.data.settings.sfx = this.elSetSfx.checked;
       this.audio.applySettings();
@@ -293,7 +287,6 @@ export class MenusController {
     const s = this.save.data.settings;
     this.elSetVolume.value = String(Math.round(s.volume * 100));
     this.elSetVolumeVal.textContent = `${this.elSetVolume.value}%`;
-    this.elSetMusic.checked = s.music;
     this.elSetSfx.checked = s.sfx;
     this.elSetQuality.value = s.quality;
     this.elSetFps.checked = s.showFps;

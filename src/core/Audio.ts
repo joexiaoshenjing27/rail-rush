@@ -5,9 +5,6 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
-  private bgmTimer: number | null = null;
-  private bgmStep = 0;
-  private bgmWanted = false;
 
   constructor(save: SaveManager) {
     this.save = save;
@@ -31,11 +28,6 @@ export class AudioManager {
     if (!this.masterGain || !this.ctx) return;
     const vol = this.muted ? 0 : this.save.data.settings.volume;
     this.masterGain.gain.setValueAtTime(vol, this.ctx.currentTime);
-    if (!this.save.data.settings.music || this.muted) {
-      this._clearBgmTimer();
-    } else if (this.bgmWanted) {
-      this.startMusic();
-    }
   }
 
   toggleMute(): boolean {
@@ -135,56 +127,10 @@ export class AudioManager {
   }
 
   startMusic(): void {
-    this.bgmWanted = true;
-    if (this.bgmTimer !== null) return;
-    if (!this.ctx || !this.save.data.settings.music || this.muted) return;
-
-    const bassLine = [130.81, 130.81, 164.81, 196.0, 146.83, 146.83, 174.61, 196.0];
-    const leadLine = [523.25, 0, 659.25, 587.33, 523.25, 0, 392.0, 440.0];
-
-    this.bgmTimer = window.setInterval(() => {
-      if (!this.ctx || !this.masterGain || this.ctx.state !== 'running' || this.muted || !this.save.data.settings.music) {
-        return;
-      }
-      const step = this.bgmStep++ % bassLine.length;
-      const now = this.ctx.currentTime;
-
-      const bOsc = this.ctx.createOscillator();
-      const bGain = this.ctx.createGain();
-      bOsc.type = 'triangle';
-      bOsc.frequency.setValueAtTime(bassLine[step], now);
-      bGain.gain.setValueAtTime(0.07, now);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-      bOsc.connect(bGain);
-      bGain.connect(this.masterGain);
-      bOsc.start(now);
-      bOsc.stop(now + 0.2);
-
-      const leadFreq = leadLine[step];
-      if (leadFreq > 0) {
-        const lOsc = this.ctx.createOscillator();
-        const lGain = this.ctx.createGain();
-        lOsc.type = 'square';
-        lOsc.frequency.setValueAtTime(leadFreq, now);
-        lGain.gain.setValueAtTime(0.035, now);
-        lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        lOsc.connect(lGain);
-        lGain.connect(this.masterGain);
-        lOsc.start(now);
-        lOsc.stop(now + 0.15);
-      }
-    }, 220);
+    // Background music removed; keep only crisp gameplay SFX.
   }
 
   stopMusic(): void {
-    this.bgmWanted = false;
-    this._clearBgmTimer();
-  }
-
-  private _clearBgmTimer(): void {
-    if (this.bgmTimer !== null) {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
+    // No-op
   }
 }
