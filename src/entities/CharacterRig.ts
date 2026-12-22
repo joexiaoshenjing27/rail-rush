@@ -64,7 +64,8 @@ export class CharacterRig {
     this.modelPivot.parent = this.root;
 
     const assets = AssetLoader.getForScene(scene);
-    const key = charDef.id === 'mia' || charDef.id === 'leo' ? charDef.id : 'kai';
+    const validChars = new Set(['kai', 'mia', 'leo', 'hana', 'zoe', 'rex']);
+    const key = validChars.has(charDef.id) ? charDef.id : 'kai';
     this.glbModel =
       assets?.instantiate(key, `player_${key}`, {
         doNotInstantiate: true,

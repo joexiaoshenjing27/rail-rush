@@ -18,6 +18,9 @@ export type ModelKey =
   | 'kai'
   | 'mia'
   | 'leo'
+  | 'hana'
+  | 'zoe'
+  | 'rex'
   | 'chaser'
   | 'drone'
   | 'train'
@@ -27,6 +30,9 @@ export const MODEL_FILES: Readonly<Record<ModelKey, string>> = {
   kai: 'kai.glb',
   mia: 'mia.glb',
   leo: 'leo.glb',
+  hana: 'hana.glb',
+  zoe: 'zoe.glb',
+  rex: 'rex.glb',
   chaser: 'chaser.glb',
   drone: 'drone.glb',
   train: 'train.glb',
@@ -216,8 +222,8 @@ export class AssetLoader {
       if (mat instanceof PBRMaterial || mat instanceof PBRBaseMaterial) {
         const pbr = mat as PBRMaterial;
         const albedo = pbr.albedoColor ? pbr.albedoColor.toGammaSpace() : Color3.White();
-        // Slight scale (~0.90) matches MaterialLibrary so sunlit cel+rim never clips to white
-        std.diffuseColor = albedo.scale(0.9);
+        // Crisp sunlit cartoon albedo
+        std.diffuseColor = albedo.scale(0.96);
 
         if (pbr.albedoTexture) {
           std.diffuseTexture = pbr.albedoTexture;
@@ -238,8 +244,8 @@ export class AssetLoader {
             std.emissiveTexture = pbr.emissiveTexture;
           }
         } else {
-          // Subtle cartoon fill so shaded faces stay vibrant & readable
-          std.emissiveColor = std.diffuseColor.scale(0.11);
+          // Bright sunny cartoon fill so faces & street outfits never look muddy or gray
+          std.emissiveColor = std.diffuseColor.scale(0.24);
         }
 
         const roughness = typeof pbr.roughness === 'number' ? pbr.roughness : 0.65;

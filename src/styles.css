@@ -464,9 +464,9 @@ html, body {
 
 /* Bottom Play + Colorful Arcade Dock */
 .menu-bottom-group {
-  gap: 14px;
+  gap: 10px;
   pointer-events: auto;
-  max-width: 560px;
+  max-width: 620px;
   margin: 0 auto;
 }
 
@@ -513,10 +513,10 @@ html, body {
 
 .menu-dock {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
   width: 100%;
-  max-width: 520px;
+  max-width: 600px;
 }
 
 .dock-btn {

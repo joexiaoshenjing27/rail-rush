@@ -71,7 +71,8 @@ export class GhostRunner {
     this.root = new TransformNode(`ghost_${id}`, scene);
 
     const assets = AssetLoader.getForScene(scene);
-    const key = charId === 'mia' || charId === 'leo' ? charId : 'kai';
+    const validChars = new Set(['kai', 'mia', 'leo', 'hana', 'zoe', 'rex']);
+    const key = validChars.has(charId) ? charId : 'kai';
     this.glbModel =
       assets?.instantiate(key, `ghost_${id}_${key}`, {
         doNotInstantiate: true,

@@ -35,7 +35,7 @@ function sanitizeName(raw) {
 }
 
 function sanitizeChar(raw) {
-  return raw === "mia" || raw === "leo" ? raw : "kai";
+  return ["kai", "mia", "leo", "hana", "zoe", "rex"].includes(raw) ? raw : "kai";
 }
 
 /**
