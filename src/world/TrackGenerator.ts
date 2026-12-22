@@ -155,9 +155,8 @@ export class TrackGenerator {
     const copingMat = this.mats.getToon(theme.hasTunnelArches ? '#334155' : '#64748b', 0.06);
     const steelMat = this.mats.getToon('#334155', 0.08);
     const darkSteelMat = this.mats.getToon('#1e293b', 0.08);
-    const wireMat = this.mats.getToon('#475569', 0.06);
 
-    // Subdivided roadbed, rails, side walls & catenary wires (4x10m) for seamless CurvedWorld bending
+    // Subdivided roadbed, rails & side walls (4x10m) for seamless CurvedWorld bending
     for (let s = 0; s < TRACK_SEGMENTS; s++) {
       const segMidZ = zStart + (s + 0.5) * segLen;
 
@@ -240,18 +239,6 @@ export class TrackGenerator {
           haunch.material = steelMat;
           haunch.parent = root;
         }
-      } else {
-        // Overhead longitudinal catenary power wires above the 3 lanes
-        for (let l = 0; l < 3; l++) {
-          const wire = MeshBuilder.CreateBox(
-            `wire_${chunkIdx}_${s}_${l}`,
-            { width: 0.045, height: 0.045, depth: segLen + 0.04 },
-            this.scene
-          );
-          wire.position.set(CONFIG.LANE_X[l], 6.9, segMidZ);
-          wire.material = wireMat;
-          wire.parent = root;
-        }
       }
     }
 
@@ -282,7 +269,6 @@ export class TrackGenerator {
     if (theme.hasTunnelArches) {
       this._buildTunnelDetails(root, chunkIdx, zStart, theme.accentColor, darkSteelMat);
     } else {
-      this._buildOverheadTrusses(root, chunkIdx, zStart, steelMat, darkSteelMat);
       this._buildFluffyClouds(root, chunkIdx, zStart);
       if (theme.id === 'harbor') {
         this._buildHarborScenery(root, chunkIdx, zStart, steelMat);
@@ -354,65 +340,6 @@ export class TrackGenerator {
       strip.position.set(0, 6.18, lz);
       strip.material = i % 2 === 0 ? cyanGlow : magentaGlow;
       strip.parent = root;
-    }
-  }
-
-  private _buildOverheadTrusses(
-    root: TransformNode,
-    chunkIdx: number,
-    zStart: number,
-    steelMat: ReturnType<MaterialLibrary['getToon']>,
-    darkSteelMat: ReturnType<MaterialLibrary['getToon']>
-  ): void {
-    const insulatorMat = this.mats.getToon('#cbd5e1', 0.1);
-
-    for (const lz of [zStart + 10, zStart + 30]) {
-      // Side steel H-beam stanchions
-      for (const side of [-1, 1]) {
-        const px = side * 5.05;
-        const post = MeshBuilder.CreateBox(`p_${chunkIdx}_${lz}_${side}`, { width: 0.26, height: 7.6, depth: 0.26 }, this.scene);
-        post.position.set(px, 3.8, lz);
-        post.material = darkSteelMat;
-        post.parent = root;
-
-        // Concrete footing block
-        const foot = MeshBuilder.CreateBox(`pf_${chunkIdx}_${lz}_${side}`, { width: 0.48, height: 0.6, depth: 0.48 }, this.scene);
-        foot.position.set(px, 0.3, lz);
-        foot.material = steelMat;
-        foot.parent = root;
-      }
-
-      // Upper & lower horizontal truss chords
-      const topChord = MeshBuilder.CreateBox(`tC_${chunkIdx}_${lz}`, { width: 10.4, height: 0.18, depth: 0.22 }, this.scene);
-      topChord.position.set(0, 7.55, lz);
-      topChord.material = darkSteelMat;
-      topChord.parent = root;
-
-      const botChord = MeshBuilder.CreateBox(`bC_${chunkIdx}_${lz}`, { width: 10.2, height: 0.16, depth: 0.2 }, this.scene);
-      botChord.position.set(0, 6.95, lz);
-      botChord.material = steelMat;
-      botChord.parent = root;
-
-      // Diagonal truss cross-bracing across the span
-      for (let d = -4; d <= 4; d += 2) {
-        const diag = MeshBuilder.CreateBox(`dg_${chunkIdx}_${lz}_${d}`, { width: 0.08, height: 0.85, depth: 0.1 }, this.scene);
-        diag.position.set(d, 7.25, lz);
-        diag.rotation.z = d % 4 === 0 ? 0.72 : -0.72;
-        diag.material = steelMat;
-        diag.parent = root;
-      }
-
-      // Insulator drops above each lane
-      for (let l = 0; l < 3; l++) {
-        const ins = MeshBuilder.CreateCylinder(
-          `ins_${chunkIdx}_${lz}_${l}`,
-          { diameter: 0.14, height: 0.26, tessellation: 6 },
-          this.scene
-        );
-        ins.position.set(CONFIG.LANE_X[l], 6.84, lz);
-        ins.material = insulatorMat;
-        ins.parent = root;
-      }
     }
   }
 
