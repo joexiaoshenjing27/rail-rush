@@ -327,7 +327,7 @@ def build_train_ramp():
                 f"Tread_{i}",
                 (TRAIN_W * 0.86, 0.44, 0.055),
                 loc=(0, rl * (1.0 - frac), frac * h + 0.025),
-                rot=(slope_angle, 0, 0),
+                rot=(-slope_angle, 0, 0),
                 mat=(m_yellow if i % 2 == 0 else m_dark),
                 bevel=0.01,
             )
@@ -340,7 +340,7 @@ def build_train_ramp():
                 f"GuardRail_{sx}",
                 (0.095, slope_dist, 0.12),
                 loc=(sx * (TRAIN_W * 0.46), rl * 0.5, h * 0.5 + 0.24),
-                rot=(slope_angle, 0, 0),
+                rot=(-slope_angle, 0, 0),
                 mat=m_yellow,
                 bevel=0.02,
             )
