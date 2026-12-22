@@ -775,9 +775,9 @@ export class TrackGenerator {
     const nearbyTrains: TrainEntity[] = [];
 
     for (const chunk of this.chunks) {
-      if (z < chunk.zStart - 20 || z > chunk.zEnd + 20) continue;
       for (const t of chunk.trains) {
         if (t.disabled) continue;
+        if (Math.abs(t.z - z) > t.length + 10) continue;
 
         const frontZ = t.z - t.length / 2;
         const backZ = t.z + t.length / 2;

@@ -18,15 +18,16 @@ export function checkObstacleCollisions(
   const box = player.getAABB();
 
   for (const chunk of track.chunks) {
-    if (player.z < chunk.zStart - 18 || player.z > chunk.zEnd + 18) continue;
-
-    // Trains
+    // Trains (do NOT cull by chunk zStart/zEnd because moving oncoming trains travel far outside their spawn chunk!)
     for (const t of chunk.trains) {
       if (t.disabled) continue;
+      if (Math.abs(t.z - player.z) > t.length + 4) continue;
       const halfW = CONFIG.TRAIN_WIDTH * 0.48;
       const minX = t.x - halfW;
       const maxX = t.x + halfW;
-      const frontZ = t.z - t.length / 2;
+      // Include protruding front bumper/coupler/cowcatcher for accurate front-face collision
+      const frontMargin = t.hasRamp ? 0 : 0.35;
+      const frontZ = t.z - t.length / 2 - frontMargin;
       const backZ = t.z + t.length / 2;
 
       if (
@@ -35,14 +36,14 @@ export function checkObstacleCollisions(
         box.maxZ > frontZ &&
         box.minZ < backZ
       ) {
-        // Safe on top of roof
-        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.75) continue;
+        // Safe on top of roof (tight enough to block clipping through the front windshield)
+        if (player.y >= CONFIG.TRAIN_HEIGHT - 0.45) continue;
         // Safe transitioning off ramp onto front of roof
-        if (t.hasRamp && player.z < frontZ + 1.2 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
+        if (t.hasRamp && player.z < frontZ + 1.4 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
 
         const sideHit =
           player.isSwitchingLane &&
-          player.z > frontZ + 0.55 &&
+          player.z > frontZ + 0.9 &&
           Math.abs(player.x - t.x) > 0.7;
 
         return {
@@ -52,6 +53,8 @@ export function checkObstacleCollisions(
         };
       }
     }
+
+    if (player.z < chunk.zStart - 18 || player.z > chunk.zEnd + 18) continue;
 
     // Barriers
     for (const b of chunk.barriers) {
