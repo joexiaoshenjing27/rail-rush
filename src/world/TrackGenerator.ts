@@ -747,11 +747,11 @@ export class TrackGenerator {
 
   private _addRoofCoinArc(chunk: TrackChunk, lane: number, zCenter: number, count: number): void {
     const x = CONFIG.LANE_X[lane];
-    const span = 9.4;
+    const span = 10.8;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const z = zCenter - span / 2 + t * span;
-      const y = CONFIG.TRAIN_HEIGHT + 0.85 + Math.sin(t * Math.PI) * 1.95;
+      const y = CONFIG.TRAIN_HEIGHT + 0.9 + Math.sin(t * Math.PI) * 2.25;
       chunk.coins.push(this.pickups.acquireCoin(x, y, z));
     }
   }
@@ -887,7 +887,7 @@ export class TrackGenerator {
 
   getGroundHeight(x: number, z: number, currentY: number): number {
     let maxGround = 0;
-    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 0.85;
+    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 1.0;
 
     // Collect nearby active trains to detect both front-to-back coupled cars
     // and side-by-side adjacent train roofs (preventing falling into the gap).
@@ -912,7 +912,7 @@ export class TrackGenerator {
           }
 
           // Train roof (generous front/back lip forgiveness for crisp roof-to-roof jumps)
-          if (z >= frontZ - 0.55 && z <= backZ + 0.55 && onRoofBand) {
+          if (z >= frontZ - 0.7 && z <= backZ + 0.7 && onRoofBand) {
             maxGround = Math.max(maxGround, CONFIG.TRAIN_HEIGHT);
           }
         }

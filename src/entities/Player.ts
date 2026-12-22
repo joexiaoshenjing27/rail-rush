@@ -275,7 +275,7 @@ export class PlayerEntity {
       // Just stepped off a train roof edge without jumping -> grant generous coyote jump window
       if (this.isGrounded && this.y > groundY + 0.02 && this.vy <= 0) {
         this.isGrounded = false;
-        this.coyoteTimer = 0.16;
+        this.coyoteTimer = 0.2;
       } else if (this.coyoteTimer > 0) {
         this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
       }
