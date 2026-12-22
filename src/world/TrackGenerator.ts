@@ -194,36 +194,39 @@ export class TrackGenerator {
       }
 
       // Detailed brick/graffiti retaining side walls + top coping ledges
+      const wallHeight = theme.hasTunnelArches ? 11.4 : 4.4;
       for (const side of [-1, 1]) {
         const wx = side * 5.55;
         const wall = MeshBuilder.CreateBox(
           `w_${chunkIdx}_${s}_${side}`,
-          { width: 0.75, height: 4.4, depth: segLen + 0.04 },
+          { width: 0.75, height: wallHeight, depth: segLen + 0.04 },
           this.scene
         );
-        wall.position.set(wx, 2.2, segMidZ);
+        wall.position.set(wx, wallHeight * 0.5, segMidZ);
         wall.material = wallMat;
         wall.parent = root;
 
-        // Protruding concrete top trim ledge
-        const ledge = MeshBuilder.CreateBox(
-          `wCap_${chunkIdx}_${s}_${side}`,
-          { width: 0.96, height: 0.24, depth: segLen + 0.04 },
-          this.scene
-        );
-        ledge.position.set(wx, 4.48, segMidZ);
-        ledge.material = copingMat;
-        ledge.parent = root;
+        // Protruding concrete top trim ledge (open-air only)
+        if (!theme.hasTunnelArches) {
+          const ledge = MeshBuilder.CreateBox(
+            `wCap_${chunkIdx}_${s}_${side}`,
+            { width: 0.96, height: 0.24, depth: segLen + 0.04 },
+            this.scene
+          );
+          ledge.position.set(wx, 4.48, segMidZ);
+          ledge.material = copingMat;
+          ledge.parent = root;
+        }
       }
 
       if (theme.hasTunnelArches) {
-        // Tunnel roof slab (subdivided)
+        // High-clearance tunnel roof slab (bottom at y=11.85m so roof-running & cameras are never blocked)
         const roof = MeshBuilder.CreateBox(
           `tRoof_${chunkIdx}_${s}`,
           { width: 12.2, height: 0.7, depth: segLen + 0.04 },
           this.scene
         );
-        roof.position.set(0, 6.95, segMidZ);
+        roof.position.set(0, 12.2, segMidZ);
         roof.material = darkSteelMat;
         roof.parent = root;
 
@@ -231,10 +234,10 @@ export class TrackGenerator {
         for (const side of [-1, 1]) {
           const haunch = MeshBuilder.CreateBox(
             `tH_${chunkIdx}_${s}_${side}`,
-            { width: 1.4, height: 2.4, depth: segLen + 0.04 },
+            { width: 1.5, height: 2.8, depth: segLen + 0.04 },
             this.scene
           );
-          haunch.position.set(side * 5.3, 5.65, segMidZ);
+          haunch.position.set(side * 5.25, 10.65, segMidZ);
           haunch.rotation.z = side * 0.34;
           haunch.material = steelMat;
           haunch.parent = root;
@@ -322,22 +325,22 @@ export class TrackGenerator {
 
     for (let i = 0; i < 4; i++) {
       const lz = zStart + 5 + i * 10;
-      // Heavy concrete arch rib
-      const topRib = MeshBuilder.CreateBox(`tRibT_${chunkIdx}_${i}`, { width: 10.6, height: 0.45, depth: 0.55 }, this.scene);
-      topRib.position.set(0, 6.45, lz);
+      // High-clearance concrete arch rib (keeps train-roof camera completely unobstructed)
+      const topRib = MeshBuilder.CreateBox(`tRibT_${chunkIdx}_${i}`, { width: 10.6, height: 0.48, depth: 0.55 }, this.scene);
+      topRib.position.set(0, 11.65, lz);
       topRib.material = ribMat;
       topRib.parent = root;
 
       for (const side of [-1, 1]) {
-        const sideRib = MeshBuilder.CreateBox(`tRibS_${chunkIdx}_${i}_${side}`, { width: 0.45, height: 6.6, depth: 0.55 }, this.scene);
-        sideRib.position.set(side * 5.05, 3.3, lz);
+        const sideRib = MeshBuilder.CreateBox(`tRibS_${chunkIdx}_${i}_${side}`, { width: 0.45, height: 11.7, depth: 0.55 }, this.scene);
+        sideRib.position.set(side * 5.05, 5.85, lz);
         sideRib.material = ribMat;
         sideRib.parent = root;
       }
 
       // Glowing neon ceiling light bar (alternating cyan & magenta accents)
       const strip = MeshBuilder.CreateBox(`tLight_${chunkIdx}_${i}`, { width: 7.4, height: 0.16, depth: 0.34 }, this.scene);
-      strip.position.set(0, 6.18, lz);
+      strip.position.set(0, 11.35, lz);
       strip.material = i % 2 === 0 ? cyanGlow : magentaGlow;
       strip.parent = root;
     }

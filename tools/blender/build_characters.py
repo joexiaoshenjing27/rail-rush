@@ -382,41 +382,74 @@ def create_character_animations(arm_obj):
 
     bake_nla_action(arm_obj, "Idle", 1, 61, anim_idle)
 
-    # 2. RUN (20 frames = 0.667s looping — high-energy street sprint!)
+    # 2. RUN (24 frames @ 30fps = 0.80s looping — biomechanical 8-phase street sprint!)
+    # Every keyframe follows true contact -> absorb -> passing -> toe-off -> heel-kick recovery
+    # so feet push cleanly backward with zero moonwalking, paired with brisk arm pump.
     def anim_run(arm):
-        # 5 keyframes across full cycle (0, 90, 180, 270, 360 deg)
-        for step in range(5):
-            f = 1 + step * 5
-            phase = (step / 4.0) * math.tau
+        # Leg pose table per 1/8th cycle: (hip_z_bob, thigh_rx, shin_rx, foot_rx)
+        # Remember for downward bones (thigh, shin): NEGATIVE rx = FORWARD (-Y), POSITIVE rx = BACKWARD (+Y).
+        leg_table = [
+            (-0.04, -56,  10, -18),  # 0/8: Contact (heel strike extended ahead)
+            (-0.09, -24,  34,   0),  # 1/8: Down / Absorb (flat planted, knee bends)
+            (-0.01,   4,  12,   2),  # 2/8: Passing (stance vertical directly under hip)
+            ( 0.08,  42,  10,  34),  # 3/8: Toe-off / Flight push (full rear extension)
+            ( 0.04,  32,  94,  18),  # 4/8: Initial recovery (heel kicks up high behind)
+            (-0.05,   4, 112,   4),  # 5/8: Mid-flight tuck (tight knee fold passing hip)
+            ( 0.03, -44,  86, -12),  # 6/8: High-knee drive (knee punches forward)
+            ( 0.06, -62,  34, -20),  # 7/8: Swing extension (reaching out for contact)
+        ]
+        # Arm pose table synced opposite to same-side leg: (upperArm_rx, foreArm_rx)
+        arm_table = [
+            ( 44, -68),  # 0/8: Leg forward -> same arm back
+            ( 18, -76),  # 1/8
+            (-16, -86),  # 2/8
+            (-52, -98),  # 3/8: Leg back -> same arm punching forward
+            (-42, -94),  # 4/8
+            (  2, -82),  # 5/8
+            ( 38, -72),  # 6/8
+            ( 52, -64),  # 7/8
+        ]
+        n = len(leg_table)
+        for step in range(n + 1):
+            i = step % n
+            opp = (i + n // 2) % n
+            f = 1 + step * 3
+            phase = (step / n) * math.tau
             s = math.sin(phase)
-            c = math.cos(phase)
-            bounce = abs(c) * 0.11 - 0.03
+
+            bob_l, th_l, sh_l, ft_l = leg_table[i]
+            bob_r, th_r, sh_r, ft_r = leg_table[opp]
+            ua_l, fa_l = arm_table[i]
+            ua_r, fa_r = arm_table[opp]
+
+            # Double-frequency vertical bounce (peaks at toe-off, dips at absorb)
+            bounce = (bob_l + bob_r) * 0.55
+
             pose_reset(arm)
-            arm.pose.bones["hips"].location = Vector((s * 0.03, 0, bounce))
-            # ~18° forward lean split across hips/spine/chest + hip roll & opposite chest counter-twist
-            set_rot(arm, "hips", 12, s * 10, s * 5)
-            set_rot(arm, "spine", 4, -s * 8, -s * 2)
-            set_rot(arm, "chest", 4, -s * 12, -s * 3)
+            arm.pose.bones["hips"].location = Vector((s * 0.025, 0, bounce))
+
+            # Athletic forward lean split across hips/spine/chest so legs sweep cleanly
+            set_rot(arm, "hips", 6, s * 9, s * 4)
+            set_rot(arm, "spine", 5, -s * 7, -s * 2)
+            set_rot(arm, "chest", 6, -s * 12, -s * 2)
             set_rot(arm, "neck", -6, s * 4, 0)
             set_rot(arm, "head", -10, s * 6, 0)
 
-            # Deep 105° knee bend on recovery leg + ankle push-off
-            set_rot(arm, "thigh.L", -s * 56, 0, 2)
-            set_rot(arm, "shin.L", max(8, 56 + c * 52), 0, 0)
-            set_rot(arm, "foot.L", -10 - c * 22, 0, 0)
+            set_rot(arm, "thigh.L", th_l, 0, 2)
+            set_rot(arm, "shin.L", sh_l, 0, 0)
+            set_rot(arm, "foot.L", ft_l, 0, 0)
 
-            set_rot(arm, "thigh.R", s * 56, 0, -2)
-            set_rot(arm, "shin.R", max(8, 56 - c * 52), 0, 0)
-            set_rot(arm, "foot.R", -10 + c * 22, 0, 0)
+            set_rot(arm, "thigh.R", th_r, 0, -2)
+            set_rot(arm, "shin.R", sh_r, 0, 0)
+            set_rot(arm, "foot.R", ft_r, 0, 0)
 
-            # 90° bent elbows pumping opposite to legs
-            set_rot(arm, "upperArm.L", s * 54, 0, 10)
-            set_rot(arm, "foreArm.L", -82 - max(0, -s) * 20, 0, -6)
-            set_rot(arm, "upperArm.R", -s * 54, 0, -10)
-            set_rot(arm, "foreArm.R", -82 - max(0, s) * 20, 0, 6)
+            set_rot(arm, "upperArm.L", ua_l, 0, 10)
+            set_rot(arm, "foreArm.L", fa_l, 0, -6)
+            set_rot(arm, "upperArm.R", ua_r, 0, -10)
+            set_rot(arm, "foreArm.R", fa_r, 0, 6)
             key_all(arm, f)
 
-    bake_nla_action(arm_obj, "Run", 1, 21, anim_run)
+    bake_nla_action(arm_obj, "Run", 1, 25, anim_run)
 
     # 3. JUMP (20 frames — parkour tuck leap)
     def anim_jump(arm):

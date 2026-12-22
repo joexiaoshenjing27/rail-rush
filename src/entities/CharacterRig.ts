@@ -403,7 +403,11 @@ export class CharacterRig {
       return;
     }
 
-    const runRatio = Math.max(0.95, Math.min(2.1, s.speed / 14.5));
+    // Lock Run cadence strictly linearly to actual forward speed (24f = 0.80s cycle)
+    // so footfalls accelerate proportionally with ground speed instead of moonwalking.
+    const RUN_CYCLE_SEC = 0.8;
+    const STRIDE_METERS_PER_CYCLE = 5.4;
+    const runRatio = Math.max(1.2, Math.min(4.8, (s.speed * RUN_CYCLE_SEC) / STRIDE_METERS_PER_CYCLE));
     this._playAnim('Run', true, runRatio);
 
     if (this.fallbackBody) {

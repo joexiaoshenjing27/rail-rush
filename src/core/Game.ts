@@ -638,9 +638,13 @@ export class Game {
     const targetX = this.player.x * 0.65;
     const airY = Math.max(0, this.player.y - this.camGroundY);
     const roofBoost = Math.min(0.65, this.camGroundY * 0.2);
-    const targetY = this.player.isJetpack
+    let targetY = this.player.isJetpack
       ? this.player.y + 4.3
       : this.camGroundY + airY * 0.62 + CONFIG.CAM_OFFSET_Y + roofBoost;
+    // Keep camera comfortably below tunnel ceiling slab (bottom at y=11.85m, light ribs at 11.35m)
+    if (this.themes.current.hasTunnelArches) {
+      targetY = Math.min(targetY, 10.65);
+    }
     const targetZ = this.player.z + (this.player.isJetpack ? CONFIG.CAM_OFFSET_Z - 1.8 : CONFIG.CAM_OFFSET_Z);
 
     // Speed FOV scaling (0.95 -> 1.12 rad)
