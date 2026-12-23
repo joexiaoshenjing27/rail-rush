@@ -45,11 +45,25 @@ function testTrainCollision(
 
 export function checkObstacleCollisions(
   player: PlayerEntity,
-  track: TrackGenerator
+  track: TrackGenerator,
+  prevZ?: number
 ): ObstacleHit | null {
   if (player.isJetpack) return null;
 
-  const box = player.getAABB();
+  const baseBox = player.getAABB();
+  // Continuous swept Z interval prevents tunneling through thin barriers or oncoming trains at high speed
+  const sweepMinZ =
+    prevZ !== undefined ? Math.min(prevZ, player.z) - CONFIG.PLAYER_HALF_DEPTH : baseBox.minZ;
+  const sweepMaxZ =
+    prevZ !== undefined ? Math.max(prevZ, player.z) + CONFIG.PLAYER_HALF_DEPTH : baseBox.maxZ;
+  const box = {
+    minX: baseBox.minX,
+    maxX: baseBox.maxX,
+    minY: baseBox.minY,
+    maxY: baseBox.maxY,
+    minZ: sweepMinZ,
+    maxZ: sweepMaxZ,
+  };
 
   // 1. Check chunk-independent moving trains (oncoming & forward)
   for (const t of track.movingTrains) {

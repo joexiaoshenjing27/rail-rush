@@ -834,8 +834,44 @@ export class Game {
     this.player.hasHoverboard = this.powerups.isActive('hoverboard');
 
     const prevStumble = this.player.stumbleTimer;
-    const groundY = this.track.getGroundHeight(this.player.x, this.player.z, this.player.y);
-    this.player.update(dt, this.speed, groundY, this.input, this._makePlayerCallbacks());
+    // Continuous sub-stepping (max ~0.38m per step) so high-speed running (up to 34 m/s)
+    // and oncoming trains (up to 22 m/s) NEVER tunnel through barriers, ramps, coins, or trains!
+    const maxStepDist = 0.38;
+    const subSteps = Math.max(1, Math.min(8, Math.ceil((this.speed * dt) / maxStepDist)));
+    const subDt = dt / subSteps;
+    let groundY = this.track.getGroundHeight(this.player.x, this.player.z, this.player.y);
+    let pendingHit: ReturnType<typeof checkObstacleCollisions> = null;
+
+    for (let s = 0; s < subSteps; s++) {
+      const prevZ = this.player.z;
+      groundY = this.track.getGroundHeight(this.player.x, this.player.z, this.player.y);
+      this.player.update(subDt, this.speed, groundY, this.input, this._makePlayerCallbacks());
+      this.track.update(subDt, this.player.z, () => this.audio.playTrainWarning());
+
+      // Collect coins & powerups
+      collectTrackPickups(
+        subDt,
+        this.player,
+        this.track,
+        this.powerups.isActive('magnet'),
+        () => {
+          if (this.coinStealTimer > 0 && this.coinStealAttackerId) {
+            this.net.sendCoinStolenCredit(this.coinStealAttackerId, 1);
+            return;
+          }
+          this.scoreSys.addCoin();
+          this.audio.playCoin();
+          this._recordMission('coins', 1);
+        },
+        (pType) => this._onPowerupCollected(pType)
+      );
+
+      const hit = checkObstacleCollisions(this.player, this.track, prevZ);
+      if (hit && this.player.invincibleTimer <= 0) {
+        pendingHit = hit;
+        break;
+      }
+    }
 
     // Smooth camera base height so jumping over train-to-train gaps NEVER snaps or jitters the view!
     if (this.player.isGrounded) {
@@ -851,8 +887,6 @@ export class Game {
       this.wallBonkStumbled = false;
       this._unlockAchievement('hidden_wall_bonk');
     }
-
-    this.track.update(dt, this.player.z, () => this.audio.playTrainWarning());
 
     // Roof running mission & achievement progress
     if (this.player.isGrounded && this.player.y >= CONFIG.TRAIN_HEIGHT - 0.25) {
@@ -881,29 +915,10 @@ export class Game {
     if (this.scoreSys.intScore >= 50000) this._unlockAchievement('score_50k');
     if (this.scoreSys.intScore >= 200000) this._unlockAchievement('score_200k');
 
-    // Collect coins & powerups
-    collectTrackPickups(
-      dt,
-      this.player,
-      this.track,
-      this.powerups.isActive('magnet'),
-      () => {
-        if (this.coinStealTimer > 0 && this.coinStealAttackerId) {
-          this.net.sendCoinStolenCredit(this.coinStealAttackerId, 1);
-          return;
-        }
-        this.scoreSys.addCoin();
-        this.audio.playCoin();
-        this._recordMission('coins', 1);
-      },
-      (pType) => this._onPowerupCollected(pType)
-    );
-
-    // Obstacle collisions
-    const hit = checkObstacleCollisions(this.player, this.track);
-    if (hit && this.player.invincibleTimer <= 0) {
-      if (hit.kind === 'side') {
-        this._applyStumble(hit.bounceBack);
+    // Resolve obstacle hit caught during sub-stepping
+    if (pendingHit) {
+      if (pendingHit.kind === 'side') {
+        this._applyStumble(pendingHit.bounceBack);
       } else {
         this._handleCrash(false);
       }
