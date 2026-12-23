@@ -835,8 +835,16 @@ export class Game {
 
     const prevStumble = this.player.stumbleTimer;
     const groundY = this.track.getGroundHeight(this.player.x, this.player.z, this.player.y);
-    this.camGroundY = groundY;
     this.player.update(dt, this.speed, groundY, this.input, this._makePlayerCallbacks());
+
+    // Smooth camera base height so jumping over train-to-train gaps NEVER snaps or jitters the view!
+    if (this.player.isGrounded) {
+      this.camGroundY += (groundY - this.camGroundY) * Math.min(1, dt * 10);
+    } else if (this.player.y < this.camGroundY - 0.35) {
+      // Only lower camera baseline when player actually descends below previous roof level
+      const targetDrop = Math.max(groundY, this.player.y);
+      this.camGroundY += (targetDrop - this.camGroundY) * Math.min(1, dt * 6);
+    }
 
     // Hidden achievement: survived full 10s chase after intentionally bonking the side wall!
     if (this.wallBonkStumbled && prevStumble > 0 && this.player.stumbleTimer <= 0) {
@@ -1036,10 +1044,13 @@ export class Game {
       this.camera.fov = targetFov;
     } else {
       const lerp = Math.min(1, dt * 8.5);
+      const yLerp = Math.min(1, dt * 6.5);
       this.camera.position.x += (targetX - this.camera.position.x) * lerp;
-      this.camera.position.y += (targetY - this.camera.position.y) * lerp;
+      this.camera.position.y += (targetY - this.camera.position.y) * yLerp;
       this.camera.position.z = targetZ;
-      this.camCurrentTarget.copyFrom(this.camTarget);
+      this.camCurrentTarget.x += (this.camTarget.x - this.camCurrentTarget.x) * lerp;
+      this.camCurrentTarget.y += (this.camTarget.y - this.camCurrentTarget.y) * yLerp;
+      this.camCurrentTarget.z = this.camTarget.z;
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 4);
     }
 

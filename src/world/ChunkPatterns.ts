@@ -16,8 +16,6 @@ export interface PatternRow {
   /** Local Z offset inside 40m chunk (0..40) */
   zOffset: number;
   lanes: [CellType, CellType, CellType];
-  /** Optional railway signal poles placed BETWEEN tracks: [between lane 0-1 (x=-1.25), between lane 1-2 (x=+1.25)] */
-  dividerPoles?: [boolean, boolean];
   /** Optional roof coins over train lanes */
   roofCoins?: [boolean, boolean, boolean];
   /** Optional roof jump coin arc ahead of a train car to guide roof-to-roof jumps */
@@ -33,64 +31,71 @@ export interface ChunkPattern {
 }
 
 export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
-  // Difficulty 1 — Accessible warmups showcasing authentic Subway Surfers barrier types
+  // Difficulty 1 — Flowing, staggered warmups (NO crowded 3-across walls!)
   {
     id: 'd1_open_slalom',
     difficulty: 1,
     rows: [
-      { zOffset: 10, lanes: ['low', 'coins', 'bush'] },
-      { zOffset: 28, lanes: ['coins', 'high', 'jump_only'] },
+      { zOffset: 8, lanes: ['low', 'coins', 'empty'] },
+      { zOffset: 20, lanes: ['empty', 'empty', 'bush'] },
+      { zOffset: 32, lanes: ['coins', 'high', 'empty'] },
     ],
   },
   {
     id: 'd1_ramp_intro',
     difficulty: 1,
     rows: [
-      { zOffset: 14, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 28.2, lanes: ['jump_only', 'train', 'bush'], roofCoins: [false, true, false] },
+      { zOffset: 12, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
+      { zOffset: 26.2, lanes: ['empty', 'train', 'empty'], roofCoins: [false, true, false] },
+      { zOffset: 34, lanes: ['jump_only', 'empty', 'empty'] },
     ],
   },
   {
     id: 'd1_barrier_rhythm',
     difficulty: 1,
     rows: [
-      // Classic Jump-then-Roll rhythm in left lane + Dual-pass ('low') in right lane + between-track signal pole!
-      { zOffset: 9, lanes: ['coin_arc', 'coins', 'low'], dividerPoles: [true, false] },
-      { zOffset: 24, lanes: ['high', 'coins', 'jump_only'], dividerPoles: [false, true] },
+      // Staggered Jump-then-Roll rhythm with breathing room
+      { zOffset: 9, lanes: ['coin_arc', 'empty', 'empty'] },
+      { zOffset: 20, lanes: ['empty', 'coins', 'low'] },
+      { zOffset: 30, lanes: ['high', 'empty', 'empty'] },
     ],
   },
   {
     id: 'd1_side_trains',
     difficulty: 1,
     rows: [
-      { zOffset: 14, lanes: ['train', 'coins', 'bush'] },
-      { zOffset: 32, lanes: ['low', 'jump_only', 'train'] },
+      { zOffset: 12, lanes: ['train', 'coins', 'empty'] },
+      { zOffset: 24, lanes: ['empty', 'bush', 'empty'] },
+      { zOffset: 33, lanes: ['empty', 'empty', 'train'] },
     ],
   },
   {
     id: 'd1_high_low_mix',
     difficulty: 1,
     rows: [
-      { zOffset: 10, lanes: ['high', 'high', 'coins'] },
-      { zOffset: 26, lanes: ['coins', 'low', 'low'] },
+      { zOffset: 10, lanes: ['high', 'empty', 'coins'] },
+      { zOffset: 22, lanes: ['empty', 'low', 'empty'] },
+      { zOffset: 33, lanes: ['coins', 'empty', 'jump_only'] },
     ],
   },
   {
-    id: 'd1_bush_pillar_park',
+    id: 'd1_bush_park',
     difficulty: 1,
     rows: [
-      { zOffset: 10, lanes: ['bush', 'coin_arc', 'coins'], dividerPoles: [false, true] },
-      { zOffset: 27, lanes: ['low', 'high', 'bush'], dividerPoles: [true, false] },
+      { zOffset: 9, lanes: ['bush', 'coins', 'empty'] },
+      { zOffset: 21, lanes: ['empty', 'coin_arc', 'empty'] },
+      { zOffset: 32, lanes: ['empty', 'empty', 'low'] },
     ],
   },
 
-  // Difficulty 2 — Faster switching, oncoming trains, roof chains
+  // Difficulty 2 — Faster switching, oncoming trains, staggered combos
   {
     id: 'd2_oncoming_center',
     difficulty: 2,
     rows: [
-      { zOffset: 12, lanes: ['coins', 'oncoming_train', 'low'], dividerPoles: [true, false] },
-      { zOffset: 30, lanes: ['high', 'empty', 'coins'] },
+      { zOffset: 11, lanes: ['coins', 'oncoming_train', 'empty'] },
+      { zOffset: 23, lanes: ['empty', 'empty', 'low'] },
+      { zOffset: 33, lanes: ['high', 'empty', 'coins'] },
     ],
   },
   {
@@ -98,52 +103,57 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 2,
     rows: [
       { zOffset: 13, lanes: ['ramp_train', 'train', 'coins'], roofCoins: [true, false, false] },
-      { zOffset: 27.2, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+      { zOffset: 27.2, lanes: ['train', 'train', 'empty'], roofCoins: [true, true, false] },
     ],
   },
   {
     id: 'd2_wall_gauntlet',
     difficulty: 2,
     rows: [
-      // Iconic Subway Surfers Jump -> Fast-Drop Roll -> Jump combo down center corridor with between-track signal poles!
-      { zOffset: 8, lanes: ['wall', 'coin_arc', 'low'], dividerPoles: [true, true] },
-      { zOffset: 21, lanes: ['bush', 'high', 'wall'] },
-      { zOffset: 34, lanes: ['low', 'jump_only', 'coins'], dividerPoles: [false, true] },
+      // Staggered Jump -> Roll -> Sidestep combo instead of 3-across walls
+      { zOffset: 8, lanes: ['empty', 'coin_arc', 'empty'] },
+      { zOffset: 17, lanes: ['wall', 'empty', 'empty'] },
+      { zOffset: 24, lanes: ['empty', 'high', 'empty'] },
+      { zOffset: 34, lanes: ['empty', 'empty', 'bush'] },
     ],
   },
   {
     id: 'd2_oncoming_flank',
     difficulty: 2,
     rows: [
-      { zOffset: 12, lanes: ['oncoming_train', 'coins', 'high'] },
-      { zOffset: 30, lanes: ['low', 'coins', 'oncoming_train'] },
+      { zOffset: 12, lanes: ['oncoming_train', 'coins', 'empty'] },
+      { zOffset: 24, lanes: ['empty', 'empty', 'high'] },
+      { zOffset: 32, lanes: ['low', 'coins', 'oncoming_train'] },
     ],
   },
   {
     id: 'd2_roof_jump_chain',
     difficulty: 2,
     rows: [
-      { zOffset: 13, lanes: ['empty', 'low', 'ramp_train'], roofCoins: [false, false, true] },
-      { zOffset: 27.2, lanes: ['high', 'train', 'train'], roofCoins: [false, true, true] },
+      { zOffset: 13, lanes: ['empty', 'coins', 'ramp_train'], roofCoins: [false, false, true] },
+      { zOffset: 27.2, lanes: ['empty', 'train', 'train'], roofCoins: [false, true, true] },
+      { zOffset: 34, lanes: ['high', 'empty', 'empty'] },
     ],
   },
 
-  // Difficulty 3 — High intensity (every row still guarantees a clean ground escape!)
+  // Difficulty 3 — High intensity, still staggered & readable!
   {
     id: 'd3_express_duo',
     difficulty: 3,
     rows: [
-      { zOffset: 11, lanes: ['oncoming_train', 'low', 'train'] },
-      { zOffset: 29, lanes: ['coins', 'oncoming_train', 'high'] },
+      { zOffset: 10, lanes: ['oncoming_train', 'empty', 'empty'] },
+      { zOffset: 18, lanes: ['empty', 'low', 'train'] },
+      { zOffset: 30, lanes: ['coins', 'oncoming_train', 'empty'] },
     ],
   },
   {
     id: 'd3_triple_threat',
     difficulty: 3,
     rows: [
-      { zOffset: 9, lanes: ['wall', 'high', 'low'], dividerPoles: [true, true] },
-      { zOffset: 21, lanes: ['jump_only', 'coins', 'coin_arc'] },
-      { zOffset: 33, lanes: ['wall', 'low', 'high'], dividerPoles: [true, false] },
+      { zOffset: 8, lanes: ['wall', 'high', 'empty'] },
+      { zOffset: 19, lanes: ['empty', 'coins', 'coin_arc'] },
+      { zOffset: 28, lanes: ['jump_only', 'empty', 'wall'] },
+      { zOffset: 36, lanes: ['empty', 'low', 'empty'] },
     ],
   },
   {
@@ -151,23 +161,25 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 3,
     rows: [
       { zOffset: 13, lanes: ['train', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 27.2, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
+      { zOffset: 27.2, lanes: ['train', 'train', 'empty'], roofCoins: [true, true, false] },
     ],
   },
   {
     id: 'd3_oncoming_weave',
     difficulty: 3,
     rows: [
-      { zOffset: 12, lanes: ['high', 'oncoming_train', 'low'], dividerPoles: [false, true] },
-      { zOffset: 30, lanes: ['oncoming_train', 'coin_arc', 'low'] },
+      { zOffset: 11, lanes: ['empty', 'oncoming_train', 'low'] },
+      { zOffset: 23, lanes: ['high', 'empty', 'empty'] },
+      { zOffset: 31, lanes: ['oncoming_train', 'coin_arc', 'empty'] },
     ],
   },
   {
     id: 'd3_canyon_run',
     difficulty: 3,
     rows: [
-      { zOffset: 13, lanes: ['ramp_train', 'high', 'train'], roofCoins: [true, false, false] },
-      { zOffset: 27.2, lanes: ['train', 'low', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 13, lanes: ['ramp_train', 'empty', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 27.2, lanes: ['train', 'empty', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 34, lanes: ['empty', 'low', 'empty'] },
     ],
   },
 

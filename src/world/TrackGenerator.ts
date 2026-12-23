@@ -670,20 +670,6 @@ export class TrackGenerator {
     for (const row of pattern.rows) {
       const worldZ = chunk.zStart + row.zOffset;
 
-      // Spawn optional between-track railway signal poles at x = -1.25 / +1.25 (NEVER in the middle of a rail!)
-      if (row.dividerPoles) {
-        for (let d = 0; d < 2; d++) {
-          if (!row.dividerPoles[d]) continue;
-          const poleX = d === 0 ? -1.25 : 1.25;
-          const b = this.obstacleFactory.createBarrier('pillar');
-          b.lane = -1;
-          b.x = poleX;
-          b.z = worldZ;
-          b.root.position.set(b.x, 0, b.z);
-          chunk.barriers.push(b);
-        }
-      }
-
       // Track how many lanes are hard-blocked (wall / non-ramp train) in this row so we NEVER create a 3-lane dead end
       let hardBlockedCount = 0;
 
@@ -803,6 +789,22 @@ export class TrackGenerator {
             this._addRoofCoinArc(chunk, lane, worldZ + CONFIG.TRAIN_LENGTH * 0.5 + 2.6, 6);
           }
         }
+      }
+    }
+
+    // Spawn standalone between-track railway signal poles (x = -1.25 / +1.25)
+    // ONLY in clear track gaps far away from any barrier so they NEVER cluster with hurdles!
+    if (chunk.index > 0 && this.rng.next() < 0.72) {
+      const poleZ = chunk.zStart + 10 + this.rng.next() * 20;
+      const tooCloseToBarrier = chunk.barriers.some((b) => Math.abs(b.z - poleZ) < 6.5);
+      if (!tooCloseToBarrier) {
+        const poleX = this.rng.next() < 0.5 ? -1.25 : 1.25;
+        const p = this.obstacleFactory.createBarrier('pillar');
+        p.lane = -1;
+        p.x = poleX;
+        p.z = poleZ;
+        p.root.position.set(p.x, 0, p.z);
+        chunk.barriers.push(p);
       }
     }
 
