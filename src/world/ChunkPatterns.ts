@@ -9,8 +9,7 @@ export type CellType =
   | 'wall'
   | 'train'
   | 'ramp_train'
-  | 'oncoming_train'
-  | 'forward_train';
+  | 'oncoming_train';
 
 export interface PatternRow {
   /** Local Z offset inside 40m chunk (0..40) */
@@ -266,22 +265,22 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     ],
   },
   {
-    id: 'd2_surf_chain_forward_chase',
+    id: 'd2_surf_chain_oncoming_center',
     difficulty: 2,
     surfRole: 'chain',
     rows: [
       {
-        // Forward-moving express train cruising ahead in center lane (jump onto it & ride forward!)
+        // Classic oncoming train driving toward the player (-Z) in center lane, flanked by static roof & coin escape
         zOffset: 10,
-        lanes: ['train', 'forward_train', 'coins'],
-        roofCoins: [true, true, false],
+        lanes: ['train', 'oncoming_train', 'coins'],
+        roofCoins: [true, false, false],
         roofJumpArc: [true, false, false],
       },
       {
         zOffset: 28.5,
-        lanes: ['train', 'empty', 'forward_train'],
-        roofCoins: [true, false, true],
-        roofJumpArc: [false, false, true],
+        lanes: ['train', 'empty', 'oncoming_train'],
+        roofCoins: [true, false, false],
+        roofJumpArc: [true, false, false],
       },
     ],
   },
@@ -306,22 +305,21 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     ],
   },
   {
-    id: 'd3_surf_chain_dual_flow',
+    id: 'd3_surf_chain_oncoming_rush',
     difficulty: 3,
     surfRole: 'chain',
     rows: [
       {
-        // Dual traffic flow: oncoming on left, forward-moving express on center, ground escape on right!
+        // High-speed oncoming express on left, open coin escape in center & right
         zOffset: 9.5,
-        lanes: ['oncoming_train', 'forward_train', 'coins'],
-        roofCoins: [false, true, false],
-        roofJumpArc: [false, true, false],
+        lanes: ['oncoming_train', 'coins', 'empty'],
+        roofCoins: [false, false, false],
       },
       {
         zOffset: 28.5,
-        lanes: ['train', 'low', 'forward_train'],
-        roofCoins: [true, false, true],
-        roofJumpArc: [true, false, true],
+        lanes: ['train', 'low', 'oncoming_train'],
+        roofCoins: [true, false, false],
+        roofJumpArc: [true, false, false],
       },
     ],
   },

@@ -685,7 +685,7 @@ export class TrackGenerator {
 
         // Never hard-block all 3 lanes in any row!
         const isHardBlocker =
-          cell === 'wall' || cell === 'train' || cell === 'oncoming_train' || cell === 'forward_train';
+          cell === 'wall' || cell === 'train' || cell === 'oncoming_train';
         if (isHardBlocker && hardBlockedCount >= 2) {
           cell = 'low';
         }
@@ -710,18 +710,15 @@ export class TrackGenerator {
         } else if (
           cell === 'train' ||
           cell === 'ramp_train' ||
-          cell === 'oncoming_train' ||
-          cell === 'forward_train'
+          cell === 'oncoming_train'
         ) {
           let isOncoming = cell === 'oncoming_train';
-          let isForward = cell === 'forward_train';
           const hasRamp = cell === 'ramp_train';
 
           // Proactive corridor check: only spawn an oncoming train if its 95m -Z path is 100% clear!
           if (isOncoming) {
             const spawnZ = worldZ + 14;
             if (!this._isCorridorClearForOncoming(lane, spawnZ, chunk)) {
-              // Corridor occupied -> cleanly convert to static train if local spot is clear, else leave open!
               isOncoming = false;
               if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 14, chunk)) {
                 this._addCoinLine(chunk, lane, worldZ - 4.0, worldZ + 4.0, 2.6, 0.95);
@@ -730,28 +727,13 @@ export class TrackGenerator {
             }
           }
 
-          // Proactive corridor check for forward trains (+Z)
-          if (isForward) {
-            if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 22, chunk)) {
-              isForward = false;
-              if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 14, chunk)) {
-                this._addCoinLine(chunk, lane, worldZ - 4.0, worldZ + 4.0, 2.6, 0.95);
-                continue;
-              }
-            }
-          }
-
-          const direction: -1 | 0 | 1 = isOncoming ? -1 : isForward ? 1 : 0;
+          const direction: -1 | 0 | 1 = isOncoming ? -1 : 0;
           const moving = direction !== 0;
           const train = this.trainFactory.create(hasRamp, moving, direction);
           train.lane = lane;
           train.x = CONFIG.LANE_X[lane];
           train.z = isOncoming ? worldZ + 14 : worldZ;
-          train.speed = isOncoming
-            ? 13 + Math.min(9, chunk.zStart * 0.005)
-            : isForward
-              ? 6.5 + Math.min(3.5, chunk.zStart * 0.0025)
-              : 0;
+          train.speed = isOncoming ? 13 + Math.min(9, chunk.zStart * 0.005) : 0;
 
           // Match speed with any same-lane oncoming train ahead so they never overtake/clip each other
           if (isOncoming) {
@@ -771,18 +753,10 @@ export class TrackGenerator {
 
           if (!hasRamp) hardBlockedCount += 1;
 
-          if (row.roofCoins?.[lane]) {
+          if (row.roofCoins?.[lane] && !isOncoming) {
             const coinStart = worldZ - 4.8;
             const coinEnd = worldZ + 4.8;
-            if (isForward) {
-              // Forward-moving train owns its roof coins (chunk-independent so they never vanish!)
-              const x = CONFIG.LANE_X[lane];
-              for (let z = coinStart; z <= coinEnd; z += 2.2) {
-                train.roofCoins.push(this.pickups.acquireCoin(x, CONFIG.TRAIN_HEIGHT + 0.95, z));
-              }
-            } else if (!isOncoming) {
-              this._addCoinLine(chunk, lane, coinStart, coinEnd, 2.2, CONFIG.TRAIN_HEIGHT + 0.95);
-            }
+            this._addCoinLine(chunk, lane, coinStart, coinEnd, 2.2, CONFIG.TRAIN_HEIGHT + 0.95);
           }
 
           if (row.roofJumpArc?.[lane]) {
