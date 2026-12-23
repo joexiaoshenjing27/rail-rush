@@ -7,7 +7,6 @@ export type CellType =
   | 'bush'
   | 'high'
   | 'wall'
-  | 'pillar'
   | 'train'
   | 'ramp_train'
   | 'oncoming_train'
@@ -17,6 +16,8 @@ export interface PatternRow {
   /** Local Z offset inside 40m chunk (0..40) */
   zOffset: number;
   lanes: [CellType, CellType, CellType];
+  /** Optional railway signal poles placed BETWEEN tracks: [between lane 0-1 (x=-1.25), between lane 1-2 (x=+1.25)] */
+  dividerPoles?: [boolean, boolean];
   /** Optional roof coins over train lanes */
   roofCoins?: [boolean, boolean, boolean];
   /** Optional roof jump coin arc ahead of a train car to guide roof-to-roof jumps */
@@ -53,9 +54,9 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd1_barrier_rhythm',
     difficulty: 1,
     rows: [
-      // Classic Jump-then-Roll rhythm in left lane + Dual-pass ('low') in right lane!
-      { zOffset: 9, lanes: ['coin_arc', 'pillar', 'low'] },
-      { zOffset: 24, lanes: ['high', 'coins', 'jump_only'] },
+      // Classic Jump-then-Roll rhythm in left lane + Dual-pass ('low') in right lane + between-track signal pole!
+      { zOffset: 9, lanes: ['coin_arc', 'coins', 'low'], dividerPoles: [true, false] },
+      { zOffset: 24, lanes: ['high', 'coins', 'jump_only'], dividerPoles: [false, true] },
     ],
   },
   {
@@ -78,8 +79,8 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd1_bush_pillar_park',
     difficulty: 1,
     rows: [
-      { zOffset: 10, lanes: ['bush', 'coin_arc', 'pillar'] },
-      { zOffset: 27, lanes: ['pillar', 'high', 'bush'] },
+      { zOffset: 10, lanes: ['bush', 'coin_arc', 'coins'], dividerPoles: [false, true] },
+      { zOffset: 27, lanes: ['low', 'high', 'bush'], dividerPoles: [true, false] },
     ],
   },
 
@@ -88,7 +89,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd2_oncoming_center',
     difficulty: 2,
     rows: [
-      { zOffset: 12, lanes: ['coins', 'oncoming_train', 'low'] },
+      { zOffset: 12, lanes: ['coins', 'oncoming_train', 'low'], dividerPoles: [true, false] },
       { zOffset: 30, lanes: ['high', 'empty', 'coins'] },
     ],
   },
@@ -104,10 +105,10 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd2_wall_gauntlet',
     difficulty: 2,
     rows: [
-      // Iconic Subway Surfers Jump -> Fast-Drop Roll -> Jump combo down center corridor!
-      { zOffset: 8, lanes: ['pillar', 'coin_arc', 'pillar'] },
+      // Iconic Subway Surfers Jump -> Fast-Drop Roll -> Jump combo down center corridor with between-track signal poles!
+      { zOffset: 8, lanes: ['wall', 'coin_arc', 'low'], dividerPoles: [true, true] },
       { zOffset: 21, lanes: ['bush', 'high', 'wall'] },
-      { zOffset: 34, lanes: ['wall', 'jump_only', 'coins'] },
+      { zOffset: 34, lanes: ['low', 'jump_only', 'coins'], dividerPoles: [false, true] },
     ],
   },
   {
@@ -115,19 +116,19 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 2,
     rows: [
       { zOffset: 12, lanes: ['oncoming_train', 'coins', 'high'] },
-      { zOffset: 30, lanes: ['low', 'wall', 'oncoming_train'] },
+      { zOffset: 30, lanes: ['low', 'coins', 'oncoming_train'] },
     ],
   },
   {
     id: 'd2_roof_jump_chain',
     difficulty: 2,
     rows: [
-      { zOffset: 13, lanes: ['empty', 'wall', 'ramp_train'], roofCoins: [false, false, true] },
+      { zOffset: 13, lanes: ['empty', 'low', 'ramp_train'], roofCoins: [false, false, true] },
       { zOffset: 27.2, lanes: ['high', 'train', 'train'], roofCoins: [false, true, true] },
     ],
   },
 
-  // Difficulty 3 — High intensity
+  // Difficulty 3 — High intensity (every row still guarantees a clean ground escape!)
   {
     id: 'd3_express_duo',
     difficulty: 3,
@@ -140,16 +141,16 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd3_triple_threat',
     difficulty: 3,
     rows: [
-      { zOffset: 9, lanes: ['pillar', 'high', 'pillar'] },
-      { zOffset: 21, lanes: ['jump_only', 'wall', 'coin_arc'] },
-      { zOffset: 33, lanes: ['wall', 'low', 'high'] },
+      { zOffset: 9, lanes: ['wall', 'high', 'low'], dividerPoles: [true, true] },
+      { zOffset: 21, lanes: ['jump_only', 'coins', 'coin_arc'] },
+      { zOffset: 33, lanes: ['wall', 'low', 'high'], dividerPoles: [true, false] },
     ],
   },
   {
     id: 'd3_skyway_express',
     difficulty: 3,
     rows: [
-      { zOffset: 13, lanes: ['train', 'ramp_train', 'oncoming_train'], roofCoins: [false, true, false] },
+      { zOffset: 13, lanes: ['train', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
       { zOffset: 27.2, lanes: ['train', 'train', 'low'], roofCoins: [true, true, false] },
     ],
   },
@@ -157,7 +158,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd3_oncoming_weave',
     difficulty: 3,
     rows: [
-      { zOffset: 12, lanes: ['high', 'oncoming_train', 'wall'] },
+      { zOffset: 12, lanes: ['high', 'oncoming_train', 'low'], dividerPoles: [false, true] },
       { zOffset: 30, lanes: ['oncoming_train', 'coin_arc', 'low'] },
     ],
   },
@@ -166,7 +167,7 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 3,
     rows: [
       { zOffset: 13, lanes: ['ramp_train', 'high', 'train'], roofCoins: [true, false, false] },
-      { zOffset: 27.2, lanes: ['train', 'wall', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 27.2, lanes: ['train', 'low', 'train'], roofCoins: [true, false, false] },
     ],
   },
 
@@ -298,15 +299,15 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // Dual traffic flow: oncoming on left, forward-moving express on center, static on right!
+        // Dual traffic flow: oncoming on left, forward-moving express on center, ground escape on right!
         zOffset: 9.5,
-        lanes: ['oncoming_train', 'forward_train', 'train'],
-        roofCoins: [false, true, true],
-        roofJumpArc: [false, true, true],
+        lanes: ['oncoming_train', 'forward_train', 'coins'],
+        roofCoins: [false, true, false],
+        roofJumpArc: [false, true, false],
       },
       {
         zOffset: 28.5,
-        lanes: ['train', 'empty', 'forward_train'],
+        lanes: ['train', 'low', 'forward_train'],
         roofCoins: [true, false, true],
         roofJumpArc: [true, false, true],
       },
@@ -318,16 +319,16 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // High-speed 3-lane continuous train river: oncoming trains lead in front so they never clip static cars
+        // High-speed continuous train river with guaranteed center/side ground escape!
         zOffset: 9.5,
-        lanes: ['oncoming_train', 'train', 'oncoming_train'],
+        lanes: ['oncoming_train', 'train', 'coins'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
       },
       {
         zOffset: 28.2,
-        lanes: ['train', 'train', 'train'],
-        roofCoins: [true, true, true],
+        lanes: ['train', 'low', 'train'],
+        roofCoins: [true, false, true],
         roofJumpArc: [true, false, true],
       },
     ],
@@ -339,15 +340,15 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     rows: [
       {
         zOffset: 10,
-        lanes: ['oncoming_train', 'ramp_train', 'oncoming_train'],
+        lanes: ['oncoming_train', 'ramp_train', 'coins'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
       },
       {
         zOffset: 28.7,
-        lanes: ['train', 'train', 'train'],
-        roofCoins: [true, true, true],
-        roofJumpArc: [true, false, true],
+        lanes: ['train', 'train', 'low'],
+        roofCoins: [true, true, false],
+        roofJumpArc: [true, false, false],
       },
     ],
   },
@@ -367,39 +368,30 @@ function isGroundPassable(cell: CellType): boolean {
 }
 
 /**
- * Passability validator: guarantees every row in a pattern has at least one
- * valid lane (ground-passable or reachable roof continuity).
+ * Strict passability validator:
+ * 1. EVERY row MUST have at least 1 ground-passable lane (so ground players NEVER hit an unavoidable 3-lane dead end).
+ * 2. Consecutive rows closer than 16m must keep at least one ground-passable lane within 1 lane switch.
  */
 export function validatePattern(pattern: ChunkPattern): boolean {
-  // Surf chain chunks are entered from a preceding roof-surf chunk, so all 3 lanes are roof-reachable at entry
-  let prevRoofReachable = pattern.surfRole === 'chain' ? [true, true, true] : [false, false, false];
+  let prevPassable: number[] | null = null;
+  let prevZ = -100;
 
   for (const row of pattern.rows) {
-    const curRoofReachable = [false, false, false];
-    let rowHasPath = false;
-
+    const passable: number[] = [];
     for (let lane = 0; lane < 3; lane++) {
-      const cell = row.lanes[lane];
-      if (isGroundPassable(cell)) {
-        rowHasPath = true;
-      }
-      if (cell === 'ramp_train') {
-        curRoofReachable[lane] = true;
-      } else if (cell === 'train' || cell === 'oncoming_train' || cell === 'forward_train') {
-        // Reachable from previous row's roof on same or adjacent lane
-        const fromRoof =
-          prevRoofReachable[lane] ||
-          (lane > 0 && prevRoofReachable[lane - 1]) ||
-          (lane < 2 && prevRoofReachable[lane + 1]);
-        if (fromRoof) {
-          curRoofReachable[lane] = true;
-          rowHasPath = true;
-        }
+      if (isGroundPassable(row.lanes[lane])) {
+        passable.push(lane);
       }
     }
+    if (passable.length === 0) return false;
 
-    if (!rowHasPath) return false;
-    prevRoofReachable = curRoofReachable;
+    if (prevPassable && row.zOffset - prevZ < 16) {
+      const reachable = passable.some((l) => prevPassable!.some((pl) => Math.abs(l - pl) <= 1));
+      if (!reachable) return false;
+    }
+
+    prevPassable = passable;
+    prevZ = row.zOffset;
   }
 
   return true;

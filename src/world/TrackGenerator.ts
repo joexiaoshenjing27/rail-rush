@@ -44,6 +44,8 @@ export class TrackGenerator {
   public pickups: PickupFactory;
 
   public chunks: TrackChunk[] = [];
+  /** Chunk-independent moving trains (oncoming & forward) so recycling old chunks NEVER deletes them mid-run! */
+  public movingTrains: TrainEntity[] = [];
   public aerialCoins: CoinEntity[] = [];
 
   private nextChunkZ = 0;
@@ -79,6 +81,7 @@ export class TrackGenerator {
       this._disposeChunk(chunk);
     }
     this.chunks = [];
+    this._clearMovingTrains();
     this._clearAerialCoins();
 
     this.rng = new SeededRng(seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
@@ -93,6 +96,27 @@ export class TrackGenerator {
     while (this.nextChunkZ < CONFIG.LOOKAHEAD_DISTANCE) {
       this._spawnChunk(this.chunkIndex === 0);
     }
+  }
+
+  private _clearMovingTrains(): void {
+    for (const t of this.movingTrains) {
+      for (const rc of t.roofCoins) {
+        this.pickups.releaseCoin(rc);
+      }
+      t.roofCoins = [];
+      t.root.dispose(false, false);
+    }
+    this.movingTrains = [];
+  }
+
+  private _disposeMovingTrain(index: number): void {
+    const t = this.movingTrains[index];
+    for (const rc of t.roofCoins) {
+      this.pickups.releaseCoin(rc);
+    }
+    t.roofCoins = [];
+    t.root.dispose(false, false);
+    this.movingTrains.splice(index, 1);
   }
 
   private _clearAerialCoins(): void {
@@ -140,6 +164,12 @@ export class TrackGenerator {
   clearObstaclesAhead(playerZ: number, range: number): void {
     const minZ = playerZ - 4;
     const maxZ = playerZ + range;
+    for (const t of this.movingTrains) {
+      if (t.z >= minZ && t.z <= maxZ) {
+        t.disabled = true;
+        t.root.setEnabled(false);
+      }
+    }
     for (const chunk of this.chunks) {
       for (const t of chunk.trains) {
         if (t.z >= minZ && t.z <= maxZ) {
@@ -567,6 +597,58 @@ export class TrackGenerator {
     this.chunks.push(chunk);
   }
 
+  /**
+   * Proactive corridor checks so moving trains ALWAYS run smoothly on clear rails
+   * without EVER clipping into static trains, ramps, barriers, or other trains!
+   */
+  private _hasLaneObstacleInZRange(lane: number, zMin: number, zMax: number, currentChunk?: TrackChunk): boolean {
+    const checkChunk = (c: TrackChunk): boolean => {
+      if (c.zEnd < zMin - 18 || c.zStart > zMax + 18) return false;
+      for (const t of c.trains) {
+        if (t.disabled || t.lane !== lane) continue;
+        const front = t.z - t.length / 2 - (t.hasRamp ? CONFIG.RAMP_LENGTH : 0);
+        const back = t.z + t.length / 2;
+        if (back >= zMin && front <= zMax) return true;
+      }
+      for (const b of c.barriers) {
+        if (b.disabled || b.type === 'pillar' || b.lane !== lane) continue;
+        if (b.z >= zMin && b.z <= zMax) return true;
+      }
+      return false;
+    };
+
+    for (const c of this.chunks) {
+      if (checkChunk(c)) return true;
+    }
+    if (currentChunk && checkChunk(currentChunk)) return true;
+
+    for (const mt of this.movingTrains) {
+      if (mt.disabled || mt.lane !== lane) continue;
+      const front = mt.z - mt.length / 2;
+      const back = mt.z + mt.length / 2;
+      if (back >= zMin && front <= zMax) return true;
+    }
+    return false;
+  }
+
+  /** True if an active forward-moving train (+Z) in `lane` will cruise through `worldZ`. */
+  private _isReservedByForwardTrain(lane: number, worldZ: number): boolean {
+    for (const mt of this.movingTrains) {
+      if (mt.disabled || mt.direction !== 1 || mt.lane !== lane) continue;
+      // Reserve 95m of clear track ahead of the forward-moving train so it never hits anything
+      if (worldZ >= mt.z - mt.length / 2 - 4 && worldZ <= mt.z + 95) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** True if an oncoming train (-Z) spawned at `spawnZ` has a 100% clear rail corridor ahead of it. */
+  private _isCorridorClearForOncoming(lane: number, spawnZ: number, currentChunk: TrackChunk): boolean {
+    // Check 95m ahead in -Z (where the oncoming train will drive while visible to the player)
+    return !this._hasLaneObstacleInZRange(lane, spawnZ - 95, spawnZ + 16, currentChunk);
+  }
+
   private _populateFromPattern(chunk: TrackChunk): void {
     const maxDiff: 1 | 2 | 3 = chunk.zStart < 250 ? 1 : chunk.zStart < 700 ? 2 : 3;
     let pattern: ChunkPattern;
@@ -588,14 +670,43 @@ export class TrackGenerator {
     for (const row of pattern.rows) {
       const worldZ = chunk.zStart + row.zOffset;
 
+      // Spawn optional between-track railway signal poles at x = -1.25 / +1.25 (NEVER in the middle of a rail!)
+      if (row.dividerPoles) {
+        for (let d = 0; d < 2; d++) {
+          if (!row.dividerPoles[d]) continue;
+          const poleX = d === 0 ? -1.25 : 1.25;
+          const b = this.obstacleFactory.createBarrier('pillar');
+          b.lane = -1;
+          b.x = poleX;
+          b.z = worldZ;
+          b.root.position.set(b.x, 0, b.z);
+          chunk.barriers.push(b);
+        }
+      }
+
+      // Track how many lanes are hard-blocked (wall / non-ramp train) in this row so we NEVER create a 3-lane dead end
+      let hardBlockedCount = 0;
+
       for (let lane = 0; lane < 3; lane++) {
-        const cell = row.lanes[lane];
+        let cell = row.lanes[lane];
         if (cell === 'empty') continue;
+
+        // If an active forward-moving train is cruising up this lane, keep the rail clear for it!
+        if (cell !== 'coins' && this._isReservedByForwardTrain(lane, worldZ)) {
+          this._addCoinLine(chunk, lane, worldZ - 4.0, worldZ + 4.0, 2.6, 0.95);
+          continue;
+        }
+
+        // Never hard-block all 3 lanes in any row!
+        const isHardBlocker =
+          cell === 'wall' || cell === 'train' || cell === 'oncoming_train' || cell === 'forward_train';
+        if (isHardBlocker && hardBlockedCount >= 2) {
+          cell = 'low';
+        }
 
         if (cell === 'coins') {
           this._addCoinLine(chunk, lane, worldZ - 4.5, worldZ + 4.5, 2.8, 0.95);
         } else if (cell === 'coin_arc') {
-          // Coin arc over solid jump-only barrier so the player intuitively jumps over it
           this._addBarrier(chunk, lane, worldZ, 'jump_only');
           this._addCoinArc(chunk, lane, worldZ, 6);
         } else if (
@@ -603,12 +714,11 @@ export class TrackGenerator {
           cell === 'jump_only' ||
           cell === 'bush' ||
           cell === 'high' ||
-          cell === 'wall' ||
-          cell === 'pillar'
+          cell === 'wall'
         ) {
+          if (cell === 'wall') hardBlockedCount += 1;
           this._addBarrier(chunk, lane, worldZ, cell);
           if (cell === 'high') {
-            // Guide players to roll under high overhead gantries with a low ground coin trail
             this._addCoinLine(chunk, lane, worldZ - 3.6, worldZ + 3.6, 2.4, 0.62);
           }
         } else if (
@@ -617,9 +727,34 @@ export class TrackGenerator {
           cell === 'oncoming_train' ||
           cell === 'forward_train'
         ) {
+          let isOncoming = cell === 'oncoming_train';
+          let isForward = cell === 'forward_train';
           const hasRamp = cell === 'ramp_train';
-          const isForward = cell === 'forward_train';
-          const isOncoming = cell === 'oncoming_train';
+
+          // Proactive corridor check: only spawn an oncoming train if its 95m -Z path is 100% clear!
+          if (isOncoming) {
+            const spawnZ = worldZ + 14;
+            if (!this._isCorridorClearForOncoming(lane, spawnZ, chunk)) {
+              // Corridor occupied -> cleanly convert to static train if local spot is clear, else leave open!
+              isOncoming = false;
+              if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 14, chunk)) {
+                this._addCoinLine(chunk, lane, worldZ - 4.0, worldZ + 4.0, 2.6, 0.95);
+                continue;
+              }
+            }
+          }
+
+          // Proactive corridor check for forward trains (+Z)
+          if (isForward) {
+            if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 22, chunk)) {
+              isForward = false;
+              if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 14, chunk)) {
+                this._addCoinLine(chunk, lane, worldZ - 4.0, worldZ + 4.0, 2.6, 0.95);
+                continue;
+              }
+            }
+          }
+
           const direction: -1 | 0 | 1 = isOncoming ? -1 : isForward ? 1 : 0;
           const moving = direction !== 0;
           const train = this.trainFactory.create(hasRamp, moving, direction);
@@ -627,32 +762,44 @@ export class TrackGenerator {
           train.x = CONFIG.LANE_X[lane];
           train.z = isOncoming ? worldZ + 14 : worldZ;
           train.speed = isOncoming
-            ? 12 + Math.min(10, chunk.zStart * 0.006)
+            ? 13 + Math.min(9, chunk.zStart * 0.005)
             : isForward
-              ? 6.0 + Math.min(8.0, chunk.zStart * 0.004)
+              ? 6.5 + Math.min(3.5, chunk.zStart * 0.0025)
               : 0;
+
+          // Match speed with any same-lane oncoming train ahead so they never overtake/clip each other
+          if (isOncoming) {
+            for (const mt of this.movingTrains) {
+              if (!mt.disabled && mt.direction === -1 && mt.lane === lane && mt.z < train.z) {
+                train.speed = Math.min(train.speed, mt.speed);
+              }
+            }
+          }
+
           train.root.position.set(train.x, 0, train.z);
-          chunk.trains.push(train);
+          if (moving) {
+            this.movingTrains.push(train);
+          } else {
+            chunk.trains.push(train);
+          }
+
+          if (!hasRamp) hardBlockedCount += 1;
 
           if (row.roofCoins?.[lane]) {
             const coinStart = worldZ - 4.8;
             const coinEnd = worldZ + 4.8;
-            const added = this._addCoinLine(
-              chunk,
-              lane,
-              coinStart,
-              coinEnd,
-              2.2,
-              CONFIG.TRAIN_HEIGHT + 0.95
-            );
             if (isForward) {
-              // Forward-moving train carries its roof coins along with it!
-              train.roofCoins.push(...added);
+              // Forward-moving train owns its roof coins (chunk-independent so they never vanish!)
+              const x = CONFIG.LANE_X[lane];
+              for (let z = coinStart; z <= coinEnd; z += 2.2) {
+                train.roofCoins.push(this.pickups.acquireCoin(x, CONFIG.TRAIN_HEIGHT + 0.95, z));
+              }
+            } else if (!isOncoming) {
+              this._addCoinLine(chunk, lane, coinStart, coinEnd, 2.2, CONFIG.TRAIN_HEIGHT + 0.95);
             }
           }
 
           if (row.roofJumpArc?.[lane]) {
-            // Parabolic roof-to-roof jump coin arc matched to the new longer jump distance
             this._addRoofCoinArc(chunk, lane, worldZ + CONFIG.TRAIN_LENGTH * 0.5 + 2.6, 6);
           }
         }
@@ -782,94 +929,47 @@ export class TrackGenerator {
       this._spawnChunk(false);
     }
 
-    // Update moving trains, coins, powerups
-    // Collect all active trains once to prevent any moving train from clipping into another train in player view
-    const allTrains: TrainEntity[] = [];
-    for (const chunk of this.chunks) {
-      for (const t of chunk.trains) {
-        if (!t.disabled) allTrains.push(t);
-      }
-    }
+    // Update chunk-independent moving trains smoothly (proactive corridor planning prevents clipping;
+    // chunk-independent lifecycle ensures they NEVER disappear mid-run!)
+    for (let i = this.movingTrains.length - 1; i >= 0; i--) {
+      const t = this.movingTrains[i];
+      if (!t.disabled && t.moving) {
+        const distAhead = t.z - playerZ;
+        if (t.direction === -1 && distAhead < CONFIG.ONCOMING_WARN_DISTANCE && distAhead > 0 && !t.warned) {
+          t.warned = true;
+          onOncomingWarn?.();
+        }
 
-    for (const chunk of this.chunks) {
-      for (const t of chunk.trains) {
-        if (t.moving && !t.disabled) {
-          const distAhead = t.z - playerZ;
-          if (t.direction === -1 && distAhead < CONFIG.ONCOMING_WARN_DISTANCE && distAhead > 0 && !t.warned) {
-            t.warned = true;
-            onOncomingWarn?.();
-          }
+        if (t.direction === -1 && distAhead < 145) {
+          t.z -= t.speed * dt;
+          t.root.position.z = t.z;
+        } else if (t.direction === 1 && distAhead < 75) {
+          const dz = t.speed * dt;
+          t.z += dz;
+          t.root.position.z = t.z;
 
-          if (t.direction === -1 && distAhead < 145 && distAhead > -20) {
-            let nextZ = t.z - t.speed * dt;
-            const nextFront = nextZ - t.length / 2;
-
-            // Never allow a moving train to clip through another train (e.g. a ramp train) inside the player's camera view!
-            // Camera sits at playerZ - 7, train half-length is 6.75m -> protect everything with z > playerZ - 20.
-            if (nextZ > playerZ - 20) {
-              for (const other of allTrains) {
-                if (other === t || other.lane !== t.lane) continue;
-                // Only check trains ahead in travel direction (-Z) that are still inside the camera's view
-                if (other.z >= t.z || other.z < playerZ - 20) continue;
-                const otherBack = other.z + other.length / 2;
-                const minAllowedFront = otherBack + (other.hasRamp ? 1.2 : 0.85);
-                if (nextFront < minAllowedFront) {
-                  nextZ = minAllowedFront + t.length / 2;
-                  if (other.moving && other.direction === -1) {
-                    t.speed = Math.min(t.speed, other.speed);
-                  } else {
-                    t.moving = false;
-                    t.direction = 0;
-                    t.speed = 0;
-                  }
-                  break;
-                }
-              }
-            }
-
-            t.z = nextZ;
-            t.root.position.z = t.z;
-          } else if (t.direction === 1 && distAhead < 130 && distAhead > -25) {
-            // Forward-moving train (+Z): cruise ahead slower than the player so they can jump on & ride!
-            const oldZ = t.z;
-            let nextZ = t.z + t.speed * dt;
-            const nextBack = nextZ + t.length / 2;
-
-            // Prevent clipping into any train ahead along +Z inside the player's view
-            for (const other of allTrains) {
-              if (other === t || other.lane !== t.lane) continue;
-              if (other.z <= t.z || other.z > playerZ + 170) continue;
-              const otherFront = other.z - other.length / 2 - (other.hasRamp ? CONFIG.RAMP_LENGTH + 0.8 : 1.0);
-              if (nextBack > otherFront) {
-                nextZ = otherFront - t.length / 2;
-                if (other.moving && other.direction === 1) {
-                  t.speed = Math.min(t.speed, other.speed);
-                } else {
-                  t.moving = false;
-                  t.direction = 0;
-                  t.speed = 0;
-                }
-                break;
-              }
-            }
-
-            const dz = nextZ - oldZ;
-            t.z = nextZ;
-            t.root.position.z = t.z;
-
-            // Move coins attached to this forward-moving train roof right along with it
-            if (dz !== 0 && t.roofCoins.length > 0) {
-              for (const rc of t.roofCoins) {
-                if (!rc.collected) {
-                  rc.z += dz;
-                  rc.mesh.position.z = rc.z;
-                }
+          if (t.roofCoins.length > 0) {
+            for (const rc of t.roofCoins) {
+              if (!rc.collected) {
+                rc.z += dz;
+                rc.mesh.position.z = rc.z;
+                rc.mesh.rotation.y = this.coinSpin;
               }
             }
           }
         }
       }
 
+      // Recycle ONLY once completely behind the camera (or far past lookahead)
+      if (
+        t.z + t.length / 2 < playerZ - CONFIG.BEHIND_DISTANCE ||
+        t.z - t.length / 2 > playerZ + CONFIG.LOOKAHEAD_DISTANCE + 100
+      ) {
+        this._disposeMovingTrain(i);
+      }
+    }
+
+    for (const chunk of this.chunks) {
       for (const c of chunk.coins) {
         if (!c.collected) {
           c.mesh.rotation.y = this.coinSpin;
@@ -905,33 +1005,38 @@ export class TrackGenerator {
     // and side-by-side adjacent train roofs (preventing falling into the gap).
     const nearbyTrains: TrainEntity[] = [];
 
+    const visitTrain = (t: TrainEntity): void => {
+      if (t.disabled) return;
+      if (Math.abs(t.z - z) > t.length + 10) return;
+
+      const frontZ = t.z - t.length / 2;
+      const backZ = t.z + t.length / 2;
+
+      if (Math.abs(x - t.x) <= 1.12) {
+        if (t.hasRamp && z >= frontZ - CONFIG.RAMP_LENGTH && z <= frontZ) {
+          const frac = Math.max(0, Math.min(1, (z - (frontZ - CONFIG.RAMP_LENGTH)) / CONFIG.RAMP_LENGTH));
+          const rampY = frac * CONFIG.TRAIN_HEIGHT;
+          if (currentY >= rampY - 0.65) {
+            maxGround = Math.max(maxGround, rampY);
+          }
+        }
+
+        if (z >= frontZ - 0.7 && z <= backZ + 0.7 && onRoofBand) {
+          maxGround = Math.max(maxGround, CONFIG.TRAIN_HEIGHT);
+        }
+      }
+
+      if (onRoofBand && Math.abs(x - t.x) <= 2.65 && z >= frontZ - 6.5 && z <= backZ + 6.5) {
+        nearbyTrains.push(t);
+      }
+    };
+
+    for (const mt of this.movingTrains) {
+      visitTrain(mt);
+    }
     for (const chunk of this.chunks) {
       for (const t of chunk.trains) {
-        if (t.disabled) continue;
-        if (Math.abs(t.z - z) > t.length + 10) continue;
-
-        const frontZ = t.z - t.length / 2;
-        const backZ = t.z + t.length / 2;
-
-        if (Math.abs(x - t.x) <= 1.12) {
-          // Ramp zone (-Z approach side of train)
-          if (t.hasRamp && z >= frontZ - CONFIG.RAMP_LENGTH && z <= frontZ) {
-            const frac = Math.max(0, Math.min(1, (z - (frontZ - CONFIG.RAMP_LENGTH)) / CONFIG.RAMP_LENGTH));
-            const rampY = frac * CONFIG.TRAIN_HEIGHT;
-            if (currentY >= rampY - 0.65) {
-              maxGround = Math.max(maxGround, rampY);
-            }
-          }
-
-          // Train roof (generous front/back lip forgiveness for crisp roof-to-roof jumps)
-          if (z >= frontZ - 0.7 && z <= backZ + 0.7 && onRoofBand) {
-            maxGround = Math.max(maxGround, CONFIG.TRAIN_HEIGHT);
-          }
-        }
-
-        if (onRoofBand && Math.abs(x - t.x) <= 2.65 && z >= frontZ - 6.5 && z <= backZ + 6.5) {
-          nearbyTrains.push(t);
-        }
+        visitTrain(t);
       }
     }
 
@@ -983,17 +1088,24 @@ export class TrackGenerator {
     let onMovingTrain = false;
     const activeLanes = new Set<number>();
 
+    const checkRoofTrain = (t: TrainEntity): void => {
+      if (t.disabled) return;
+      const frontZ = t.z - t.length / 2 - 0.4;
+      const backZ = t.z + t.length / 2 + 0.4;
+      if (z < frontZ || z > backZ) return;
+      activeLanes.add(t.lane);
+      if (Math.abs(x - t.x) <= 1.25) {
+        onRoof = true;
+        if (t.moving) onMovingTrain = true;
+      }
+    };
+
+    for (const mt of this.movingTrains) {
+      checkRoofTrain(mt);
+    }
     for (const chunk of this.chunks) {
       for (const t of chunk.trains) {
-        if (t.disabled) continue;
-        const frontZ = t.z - t.length / 2 - 0.4;
-        const backZ = t.z + t.length / 2 + 0.4;
-        if (z < frontZ || z > backZ) continue;
-        activeLanes.add(t.lane);
-        if (Math.abs(x - t.x) <= 1.25) {
-          onRoof = true;
-          if (t.moving) onMovingTrain = true;
-        }
+        checkRoofTrain(t);
       }
     }
 

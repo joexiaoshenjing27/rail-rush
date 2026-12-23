@@ -179,39 +179,40 @@ export class ObstacleFactory {
       botRail.material = steelDark;
       botRail.parent = root;
     } else if (type === 'pillar') {
-      // 5. Classic Subway Surfers Railway Signal Pillar (MUST SIDESTEP — full-height pole, unjumpable!)
-      const base = MeshBuilder.CreateBox(`bPB_${id}`, { width: 0.86, height: 0.56, depth: 0.86 }, this.scene);
-      base.position.set(0, 0.28, 0);
+      // 5. Classic Subway Surfers Between-Track Railway Signal Pole (sits at x = ±1.25 between rails!)
+      // Slim profile (width <= 0.30m) fits cleanly in the 0.35m divider between adjacent trains
+      const base = MeshBuilder.CreateBox(`bPB_${id}`, { width: 0.3, height: 0.48, depth: 0.36 }, this.scene);
+      base.position.set(0, 0.24, 0);
       base.material = steelMid;
       base.parent = root;
 
       // Yellow/black striped lower warning bumper sleeve
-      const sleeve = MeshBuilder.CreateBox(`bPS_${id}`, { width: 0.62, height: 1.4, depth: 0.62 }, this.scene);
-      sleeve.position.set(0, 1.26, 0);
+      const sleeve = MeshBuilder.CreateBox(`bPS_${id}`, { width: 0.26, height: 1.35, depth: 0.28 }, this.scene);
+      sleeve.position.set(0, 1.15, 0);
       sleeve.material = this.mats.highBarrierMat;
       sleeve.parent = root;
 
-      // Tall vertical steel mast rising to 5.6m
-      const mast = MeshBuilder.CreateBox(`bPM_${id}`, { width: 0.42, height: 4.1, depth: 0.42 }, this.scene);
+      // Slim vertical steel mast rising to 5.4m
+      const mast = MeshBuilder.CreateBox(`bPM_${id}`, { width: 0.2, height: 3.7, depth: 0.2 }, this.scene);
       mast.position.set(0, 3.55, 0);
       mast.material = steelDark;
       mast.parent = root;
 
       // Railway signal light housing facing player (-Z)
-      const head = MeshBuilder.CreateBox(`bPH_${id}`, { width: 0.58, height: 1.25, depth: 0.46 }, this.scene);
-      head.position.set(0, 3.1, -0.18);
+      const head = MeshBuilder.CreateBox(`bPH_${id}`, { width: 0.3, height: 1.05, depth: 0.32 }, this.scene);
+      head.position.set(0, 3.25, -0.14);
       head.material = steelDark;
       head.parent = root;
 
       const lights: Array<[number, ReturnType<MaterialLibrary['createGlow']>]> = [
-        [3.48, redGlow],
-        [3.1, amberGlow],
-        [2.72, greenGlow],
+        [3.56, redGlow],
+        [3.25, amberGlow],
+        [2.94, greenGlow],
       ];
       for (let i = 0; i < lights.length; i++) {
         const [ly, lmat] = lights[i];
-        const bulb = MeshBuilder.CreateSphere(`bPL_${id}_${i}`, { diameter: 0.24, segments: 8 }, this.scene);
-        bulb.position.set(0, ly, -0.4);
+        const bulb = MeshBuilder.CreateSphere(`bPL_${id}_${i}`, { diameter: 0.18, segments: 8 }, this.scene);
+        bulb.position.set(0, ly, -0.3);
         bulb.material = lmat;
         bulb.parent = root;
       }

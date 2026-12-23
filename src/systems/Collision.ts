@@ -1,5 +1,6 @@
 import { CONFIG } from '../core/Config';
 import type { PlayerEntity } from '../entities/Player';
+import type { TrainEntity } from '../entities/Train';
 import type { TrackGenerator } from '../world/TrackGenerator';
 import type { CoinEntity, PowerupPickupType } from '../entities/Pickups';
 
@@ -7,6 +8,39 @@ export interface ObstacleHit {
   kind: 'fatal' | 'side';
   source: 'train' | 'barrier';
   bounceBack: boolean;
+}
+
+function testTrainCollision(
+  t: TrainEntity,
+  player: PlayerEntity,
+  box: ReturnType<PlayerEntity['getAABB']>
+): ObstacleHit | null {
+  if (t.disabled) return null;
+  if (Math.abs(t.z - player.z) > t.length + 4) return null;
+  const halfW = CONFIG.TRAIN_WIDTH * 0.48;
+  const minX = t.x - halfW;
+  const maxX = t.x + halfW;
+  const frontMargin = t.hasRamp ? 0 : 0.35;
+  const frontZ = t.z - t.length / 2 - frontMargin;
+  const backZ = t.z + t.length / 2;
+
+  if (box.maxX > minX && box.minX < maxX && box.maxZ > frontZ && box.minZ < backZ) {
+    const roofMargin = t.moving ? 0.62 : 0.50;
+    if (player.y >= CONFIG.TRAIN_HEIGHT - roofMargin) return null;
+    if (t.hasRamp && player.z < frontZ + 1.4 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) return null;
+
+    const sideHit =
+      player.isSwitchingLane &&
+      player.z > frontZ + 0.9 &&
+      Math.abs(player.x - t.x) > 0.7;
+
+    return {
+      kind: sideHit ? 'side' : 'fatal',
+      source: 'train',
+      bounceBack: sideHit,
+    };
+  }
+  return null;
 }
 
 export function checkObstacleCollisions(
@@ -17,58 +51,35 @@ export function checkObstacleCollisions(
 
   const box = player.getAABB();
 
+  // 1. Check chunk-independent moving trains (oncoming & forward)
+  for (const t of track.movingTrains) {
+    const hit = testTrainCollision(t, player, box);
+    if (hit) return hit;
+  }
+
   for (const chunk of track.chunks) {
-    // Trains (do NOT cull by chunk zStart/zEnd because moving oncoming trains travel far outside their spawn chunk!)
+    // 2. Check static & ramp trains owned by chunk
     for (const t of chunk.trains) {
-      if (t.disabled) continue;
-      if (Math.abs(t.z - player.z) > t.length + 4) continue;
-      const halfW = CONFIG.TRAIN_WIDTH * 0.48;
-      const minX = t.x - halfW;
-      const maxX = t.x + halfW;
-      // Include protruding front bumper/coupler/cowcatcher for accurate front-face collision
-      const frontMargin = t.hasRamp ? 0 : 0.35;
-      const frontZ = t.z - t.length / 2 - frontMargin;
-      const backZ = t.z + t.length / 2;
-
-      if (
-        box.maxX > minX &&
-        box.minX < maxX &&
-        box.maxZ > frontZ &&
-        box.minZ < backZ
-      ) {
-        // Safe on top of roof (more forgiving on moving forward/oncoming trains for crisp roof-to-roof surfing)
-        const roofMargin = t.moving ? 0.62 : 0.50;
-        if (player.y >= CONFIG.TRAIN_HEIGHT - roofMargin) continue;
-        // Safe transitioning off ramp onto front of roof
-        if (t.hasRamp && player.z < frontZ + 1.4 && player.y >= CONFIG.TRAIN_HEIGHT - 1.1) continue;
-
-        const sideHit =
-          player.isSwitchingLane &&
-          player.z > frontZ + 0.9 &&
-          Math.abs(player.x - t.x) > 0.7;
-
-        return {
-          kind: sideHit ? 'side' : 'fatal',
-          source: 'train',
-          bounceBack: sideHit,
-        };
-      }
+      const hit = testTrainCollision(t, player, box);
+      if (hit) return hit;
     }
 
     if (player.z < chunk.zStart - 18 || player.z > chunk.zEnd + 18) continue;
 
-    // Barriers & Signal Pillars
+    // 3. Barriers & Between-Track Signal Poles
     for (const b of chunk.barriers) {
       if (b.disabled) continue;
       const isPillar = b.type === 'pillar';
-      const halfW = isPillar ? 0.46 : 1.02;
+      // Between-track signal poles sit at x = ±1.25 with slim collision box so running straight in any lane is 100% clear,
+      // while switching lanes straight through the pole triggers a stumble + bounce back!
+      const halfW = isPillar ? 0.24 : 1.02;
       const halfD =
         b.type === 'low'
           ? 0.22
           : b.type === 'jump_only' || b.type === 'bush'
             ? 0.28
             : isPillar
-              ? 0.36
+              ? 0.42
               : 0.34;
       const minX = b.x - halfW;
       const maxX = b.x + halfW;
@@ -80,27 +91,22 @@ export function checkObstacleCollisions(
       let clearMargin = 0.42;
 
       if (b.type === 'low') {
-        // Dual-pass hurdle: open underneath (roll under) AND low enough to jump over!
         minY = CONFIG.DUAL_BARRIER_BOTTOM;
         maxY = CONFIG.DUAL_BARRIER_TOP;
         clearMargin = 0.42;
       } else if (b.type === 'jump_only' || b.type === 'bush') {
-        // Solid to ground: MUST jump over (rolling hits!)
         minY = 0;
         maxY = CONFIG.LOW_BARRIER_HEIGHT;
         clearMargin = 0.42;
       } else if (b.type === 'high') {
-        // Overhead roll-only gantry: open underneath, tall top (only Super Sneakers can jump over)
         minY = CONFIG.HIGH_BARRIER_BOTTOM;
         maxY = CONFIG.HIGH_BARRIER_TOP;
         clearMargin = 0.35;
       } else if (b.type === 'pillar') {
-        // Full-height railway signal pillar: unjumpable, unrollable — must switch lanes
         minY = 0;
         maxY = CONFIG.PILLAR_HEIGHT;
         clearMargin = 0.2;
       } else {
-        // Full blocker wall: unjumpable normally, unrollable — must switch lanes
         minY = 0;
         maxY = CONFIG.WALL_HEIGHT;
         clearMargin = 0.3;
@@ -114,16 +120,21 @@ export function checkObstacleCollisions(
         box.maxZ > minZ &&
         box.minZ < maxZ
       ) {
-        // Generous top clearance so jumping cleanly over jumpable barriers never snags toes or stumbles
         if (player.y >= maxY - clearMargin) {
           continue;
         }
 
-        const grazeThreshold = isPillar ? 0.38 : 0.72;
-        const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > grazeThreshold;
+        if (isPillar) {
+          // Between-track signal pole: always stumbles & bounces player back to their lane (never destroys pole)
+          return {
+            kind: 'side',
+            source: 'barrier',
+            bounceBack: true,
+          };
+        }
 
+        const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > 0.72;
         if (edgeGraze) {
-          // Authentic Subway Surfers side-graze: stumble + bounce back into previous lane, keep obstacle intact
           return {
             kind: 'side',
             source: 'barrier',
@@ -199,6 +210,14 @@ export function collectTrackPickups(
         track.pickups.emitBurst(p.x, p.y, p.z, 16);
         onPowerup(p.type);
       }
+    }
+  }
+
+  // Coins riding on top of moving forward trains (chunk-independent)
+  for (const mt of track.movingTrains) {
+    if (mt.disabled || mt.roofCoins.length === 0) continue;
+    for (const rc of mt.roofCoins) {
+      handleCoin(rc);
     }
   }
 
