@@ -595,10 +595,22 @@ export class TrackGenerator {
         if (cell === 'coins') {
           this._addCoinLine(chunk, lane, worldZ - 4.5, worldZ + 4.5, 2.8, 0.95);
         } else if (cell === 'coin_arc') {
-          this._addBarrier(chunk, lane, worldZ, 'low');
-          this._addCoinArc(chunk, lane, worldZ, 5);
-        } else if (cell === 'low' || cell === 'high' || cell === 'wall') {
+          // Coin arc over solid jump-only barrier so the player intuitively jumps over it
+          this._addBarrier(chunk, lane, worldZ, 'jump_only');
+          this._addCoinArc(chunk, lane, worldZ, 6);
+        } else if (
+          cell === 'low' ||
+          cell === 'jump_only' ||
+          cell === 'bush' ||
+          cell === 'high' ||
+          cell === 'wall' ||
+          cell === 'pillar'
+        ) {
           this._addBarrier(chunk, lane, worldZ, cell);
+          if (cell === 'high') {
+            // Guide players to roll under high overhead gantries with a low ground coin trail
+            this._addCoinLine(chunk, lane, worldZ - 3.6, worldZ + 3.6, 2.4, 0.62);
+          }
         } else if (
           cell === 'train' ||
           cell === 'ramp_train' ||
@@ -887,7 +899,7 @@ export class TrackGenerator {
 
   getGroundHeight(x: number, z: number, currentY: number): number {
     let maxGround = 0;
-    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 1.0;
+    const onRoofBand = currentY >= CONFIG.TRAIN_HEIGHT - 0.72;
 
     // Collect nearby active trains to detect both front-to-back coupled cars
     // and side-by-side adjacent train roofs (preventing falling into the gap).

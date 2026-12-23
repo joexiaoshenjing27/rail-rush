@@ -57,22 +57,53 @@ export function checkObstacleCollisions(
 
     if (player.z < chunk.zStart - 18 || player.z > chunk.zEnd + 18) continue;
 
-    // Barriers
+    // Barriers & Signal Pillars
     for (const b of chunk.barriers) {
       if (b.disabled) continue;
-      const minX = b.x - 1.02;
-      const maxX = b.x + 1.02;
-      const minZ = b.z - (b.type === 'low' ? 0.24 : 0.34);
-      const maxZ = b.z + (b.type === 'low' ? 0.24 : 0.34);
+      const isPillar = b.type === 'pillar';
+      const halfW = isPillar ? 0.46 : 1.02;
+      const halfD =
+        b.type === 'low'
+          ? 0.22
+          : b.type === 'jump_only' || b.type === 'bush'
+            ? 0.28
+            : isPillar
+              ? 0.36
+              : 0.34;
+      const minX = b.x - halfW;
+      const maxX = b.x + halfW;
+      const minZ = b.z - halfD;
+      const maxZ = b.z + halfD;
 
       let minY = 0;
-      let maxY: number = CONFIG.LOW_BARRIER_HEIGHT - 0.2;
-      if (b.type === 'high') {
+      let maxY: number = CONFIG.LOW_BARRIER_HEIGHT;
+      let clearMargin = 0.42;
+
+      if (b.type === 'low') {
+        // Dual-pass hurdle: open underneath (roll under) AND low enough to jump over!
+        minY = CONFIG.DUAL_BARRIER_BOTTOM;
+        maxY = CONFIG.DUAL_BARRIER_TOP;
+        clearMargin = 0.42;
+      } else if (b.type === 'jump_only' || b.type === 'bush') {
+        // Solid to ground: MUST jump over (rolling hits!)
+        minY = 0;
+        maxY = CONFIG.LOW_BARRIER_HEIGHT;
+        clearMargin = 0.42;
+      } else if (b.type === 'high') {
+        // Overhead roll-only gantry: open underneath, tall top (only Super Sneakers can jump over)
         minY = CONFIG.HIGH_BARRIER_BOTTOM;
         maxY = CONFIG.HIGH_BARRIER_TOP;
-      } else if (b.type === 'wall') {
+        clearMargin = 0.35;
+      } else if (b.type === 'pillar') {
+        // Full-height railway signal pillar: unjumpable, unrollable — must switch lanes
+        minY = 0;
+        maxY = CONFIG.PILLAR_HEIGHT;
+        clearMargin = 0.2;
+      } else {
+        // Full blocker wall: unjumpable normally, unrollable — must switch lanes
         minY = 0;
         maxY = CONFIG.WALL_HEIGHT;
+        clearMargin = 0.3;
       }
 
       if (
@@ -83,24 +114,25 @@ export function checkObstacleCollisions(
         box.maxZ > minZ &&
         box.minZ < maxZ
       ) {
-        // Generous top clearance (especially on low barriers) so jumping never snags toes
-        const clearMargin = b.type === 'low' ? 0.4 : 0.35;
+        // Generous top clearance so jumping cleanly over jumpable barriers never snags toes or stumbles
         if (player.y >= maxY - clearMargin) {
           continue;
         }
 
-        b.disabled = true;
-        b.root.setEnabled(false);
-
-        const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > 0.85;
+        const grazeThreshold = isPillar ? 0.38 : 0.72;
+        const edgeGraze = player.isSwitchingLane && Math.abs(player.x - b.x) > grazeThreshold;
 
         if (edgeGraze) {
+          // Authentic Subway Surfers side-graze: stumble + bounce back into previous lane, keep obstacle intact
           return {
             kind: 'side',
             source: 'barrier',
             bounceBack: true,
           };
         }
+
+        b.disabled = true;
+        b.root.setEnabled(false);
 
         return {
           kind: 'fatal',

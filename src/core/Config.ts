@@ -10,10 +10,12 @@ export const CONFIG = {
   SPEED_STEP_MULTIPLIER: 1.08,
   MAX_SPEED: 34.0,
 
-  // Player physics (generous jump distance & smooth hang-time for effortless train-to-train leaps)
-  JUMP_VELOCITY: 13.2,
-  SNEAKER_JUMP_VELOCITY: 15.6,
-  GRAVITY: 28.0,
+  // Player physics (authentic Subway height hierarchy + long horizontal jump distance ~14.2m at 15m/s)
+  // Normal jump peak = 10.2^2 / (2*21.5) = 2.42m (clears low/jump barriers, CANNOT jump over roll-only gantry or ground->train)
+  // Sneakers jump peak = 13.6^2 / (2*21.5) = 4.30m (clears roll-only gantry AND leaps straight from ground onto train roofs!)
+  JUMP_VELOCITY: 10.2,
+  SNEAKER_JUMP_VELOCITY: 13.6,
+  GRAVITY: 21.5,
   FAST_DROP_VELOCITY: -30.0,
   ROLL_DURATION: 0.6,
   PLAYER_STAND_HEIGHT: 1.8,
@@ -29,10 +31,17 @@ export const CONFIG = {
   TRAIN_WIDTH: 2.15,
   TRAIN_LENGTH: 13.5,
   RAMP_LENGTH: 5.5,
-  LOW_BARRIER_HEIGHT: 1.15,
-  HIGH_BARRIER_BOTTOM: 1.25,
-  HIGH_BARRIER_TOP: 2.65,
-  WALL_HEIGHT: 2.55,
+  // 1. Dual barrier ('low'): open underneath (y >= 1.02) so player can EITHER jump over OR roll under!
+  DUAL_BARRIER_BOTTOM: 1.02,
+  DUAL_BARRIER_TOP: 1.44,
+  // 2. Jump-only barrier ('jump_only' / 'bush'): solid to ground (0..1.18), MUST jump over (cannot roll under)
+  LOW_BARRIER_HEIGHT: 1.18,
+  // 3. Roll-only overhead gantry ('high'): open underneath (y >= 1.22), tall top (3.05) -> MUST roll (or Super Sneakers vault)
+  HIGH_BARRIER_BOTTOM: 1.22,
+  HIGH_BARRIER_TOP: 3.05,
+  // 4. Full blocker wall ('wall') & railway signal pillar ('pillar'): MUST switch lanes
+  WALL_HEIGHT: 3.45,
+  PILLAR_HEIGHT: 5.6,
   ONCOMING_WARN_DISTANCE: 60,
 
   // Stumble & Chaser

@@ -3,8 +3,11 @@ export type CellType =
   | 'coins'
   | 'coin_arc'
   | 'low'
+  | 'jump_only'
+  | 'bush'
   | 'high'
   | 'wall'
+  | 'pillar'
   | 'train'
   | 'ramp_train'
   | 'oncoming_train'
@@ -29,13 +32,13 @@ export interface ChunkPattern {
 }
 
 export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
-  // Difficulty 1 — Accessible warmups
+  // Difficulty 1 — Accessible warmups showcasing authentic Subway Surfers barrier types
   {
     id: 'd1_open_slalom',
     difficulty: 1,
     rows: [
-      { zOffset: 10, lanes: ['low', 'coins', 'empty'] },
-      { zOffset: 28, lanes: ['coins', 'high', 'low'] },
+      { zOffset: 10, lanes: ['low', 'coins', 'bush'] },
+      { zOffset: 28, lanes: ['coins', 'high', 'jump_only'] },
     ],
   },
   {
@@ -43,23 +46,24 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 1,
     rows: [
       { zOffset: 14, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 28.2, lanes: ['low', 'train', 'empty'], roofCoins: [false, true, false] },
+      { zOffset: 28.2, lanes: ['jump_only', 'train', 'bush'], roofCoins: [false, true, false] },
     ],
   },
   {
     id: 'd1_barrier_rhythm',
     difficulty: 1,
     rows: [
-      { zOffset: 9, lanes: ['coin_arc', 'wall', 'high'] },
-      { zOffset: 27, lanes: ['high', 'coins', 'wall'] },
+      // Classic Jump-then-Roll rhythm in left lane + Dual-pass ('low') in right lane!
+      { zOffset: 9, lanes: ['coin_arc', 'pillar', 'low'] },
+      { zOffset: 24, lanes: ['high', 'coins', 'jump_only'] },
     ],
   },
   {
     id: 'd1_side_trains',
     difficulty: 1,
     rows: [
-      { zOffset: 14, lanes: ['train', 'coins', 'empty'] },
-      { zOffset: 32, lanes: ['empty', 'low', 'train'] },
+      { zOffset: 14, lanes: ['train', 'coins', 'bush'] },
+      { zOffset: 32, lanes: ['low', 'jump_only', 'train'] },
     ],
   },
   {
@@ -68,6 +72,14 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     rows: [
       { zOffset: 10, lanes: ['high', 'high', 'coins'] },
       { zOffset: 26, lanes: ['coins', 'low', 'low'] },
+    ],
+  },
+  {
+    id: 'd1_bush_pillar_park',
+    difficulty: 1,
+    rows: [
+      { zOffset: 10, lanes: ['bush', 'coin_arc', 'pillar'] },
+      { zOffset: 27, lanes: ['pillar', 'high', 'bush'] },
     ],
   },
 
@@ -92,9 +104,10 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd2_wall_gauntlet',
     difficulty: 2,
     rows: [
-      { zOffset: 9, lanes: ['wall', 'coin_arc', 'wall'] },
-      { zOffset: 22, lanes: ['coins', 'wall', 'high'] },
-      { zOffset: 34, lanes: ['wall', 'low', 'coins'] },
+      // Iconic Subway Surfers Jump -> Fast-Drop Roll -> Jump combo down center corridor!
+      { zOffset: 8, lanes: ['pillar', 'coin_arc', 'pillar'] },
+      { zOffset: 21, lanes: ['bush', 'high', 'wall'] },
+      { zOffset: 34, lanes: ['wall', 'jump_only', 'coins'] },
     ],
   },
   {
@@ -127,9 +140,9 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     id: 'd3_triple_threat',
     difficulty: 3,
     rows: [
-      { zOffset: 9, lanes: ['wall', 'high', 'wall'] },
-      { zOffset: 21, lanes: ['low', 'wall', 'coin_arc'] },
-      { zOffset: 33, lanes: ['wall', 'coins', 'high'] },
+      { zOffset: 9, lanes: ['pillar', 'high', 'pillar'] },
+      { zOffset: 21, lanes: ['jump_only', 'wall', 'coin_arc'] },
+      { zOffset: 33, lanes: ['wall', 'low', 'high'] },
     ],
   },
   {
@@ -346,6 +359,8 @@ function isGroundPassable(cell: CellType): boolean {
     cell === 'coins' ||
     cell === 'coin_arc' ||
     cell === 'low' ||
+    cell === 'jump_only' ||
+    cell === 'bush' ||
     cell === 'high' ||
     cell === 'ramp_train'
   );
