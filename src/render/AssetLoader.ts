@@ -225,9 +225,16 @@ export class AssetLoader {
         // Crisp sunlit cartoon albedo
         std.diffuseColor = albedo.scale(0.96);
 
+        const isAlphaBlend =
+          pbr.transparencyMode === Material.MATERIAL_ALPHABLEND ||
+          (typeof pbr.alpha === 'number' && pbr.alpha < 0.98);
+        const isAlphaTest =
+          pbr.transparencyMode === Material.MATERIAL_ALPHATEST ||
+          pbr.transparencyMode === Material.MATERIAL_ALPHATESTANDBLEND;
+
         if (pbr.albedoTexture) {
           std.diffuseTexture = pbr.albedoTexture;
-          std.diffuseTexture.hasAlpha = false;
+          std.diffuseTexture.hasAlpha = isAlphaBlend || isAlphaTest || !!pbr.useAlphaFromAlbedoTexture;
         }
 
         const em = pbr.emissiveColor ?? Color3.Black();
@@ -259,12 +266,15 @@ export class AssetLoader {
           std.specularPower = 20;
         }
 
-        const isAlphaBlend =
-          pbr.transparencyMode === Material.MATERIAL_ALPHABLEND ||
-          (typeof pbr.alpha === 'number' && pbr.alpha < 0.98);
         if (isAlphaBlend) {
           std.alpha = pbr.alpha;
+          std.useAlphaFromDiffuseTexture = !!std.diffuseTexture?.hasAlpha;
           std.transparencyMode = Material.MATERIAL_ALPHABLEND;
+        } else if (isAlphaTest) {
+          std.alpha = 1.0;
+          std.useAlphaFromDiffuseTexture = !!std.diffuseTexture?.hasAlpha;
+          std.alphaCutOff = typeof pbr.alphaCutOff === 'number' ? pbr.alphaCutOff : 0.4;
+          std.transparencyMode = Material.MATERIAL_ALPHATEST;
         } else {
           std.alpha = 1.0;
           std.useAlphaFromDiffuseTexture = false;
