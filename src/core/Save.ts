@@ -273,17 +273,23 @@ export class SaveManager {
   rollMysteryReward(): MysteryReward {
     const r = Math.random();
     if (r < 0.45) {
-      const amount = 300 + Math.floor(Math.random() * 500);
+      const amount = 100 + Math.floor(Math.random() * 141); // 100–240 coins (matched to 200-coin box cost)
       this.data.coins += amount;
       this.data.totalCoins += amount;
       return { type: 'coins', amount, label: `获得 ${amount} 金币` };
     }
-    if (r < 0.78) {
-      const amount = 2 + Math.floor(Math.random() * 3);
+    if (r < 0.52) {
+      const amount = 260 + Math.floor(Math.random() * 91); // 7% lucky jackpot: 260–350 coins
+      this.data.coins += amount;
+      this.data.totalCoins += amount;
+      return { type: 'coins', amount, label: `运气爆棚！获得 ${amount} 金币` };
+    }
+    if (r < 0.85) {
+      const amount = 1 + (Math.random() < 0.5 ? 1 : 0); // 1–2 hoverboards (worth 100–200)
       this.data.hoverboards += amount;
       return { type: 'hoverboards', amount, label: `获得 ${amount} 块滑板` };
     }
-    const amount = 1 + (Math.random() < 0.25 ? 1 : 0);
+    const amount = 1 + (Math.random() < 0.1 ? 1 : 0); // 1 key (10% chance for 2)
     this.data.keys += amount;
     return { type: 'keys', amount, label: `获得 ${amount} 把钥匙` };
   }
