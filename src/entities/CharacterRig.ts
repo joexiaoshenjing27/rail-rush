@@ -288,9 +288,11 @@ export class CharacterRig {
     if (!next) return;
     if (this.currentAnim && this.currentAnim !== next) {
       this.currentAnim.stop();
+      next.enableBlending = true;
+      next.blendingSpeed = 0.16;
+    } else {
+      next.enableBlending = false;
     }
-    next.enableBlending = true;
-    next.blendingSpeed = 0.16;
     next.start(loop, speedRatio);
     this.currentAnim = next;
     this.currentAnimName = name;

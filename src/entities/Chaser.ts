@@ -12,6 +12,8 @@ export class ChaserEntity {
   private droneModel: InstantiatedModel | null = null;
   private currentAnimName: string | null = null;
   private currentAnim: AnimationGroup | null = null;
+  private dogAnimName: string | null = null;
+  private dogAnim: AnimationGroup | null = null;
 
   private drone: TransformNode;
 
@@ -60,11 +62,13 @@ export class ChaserEntity {
     this.droneModel =
       assets?.instantiate('drone', 'chaserDog', {
         doNotInstantiate: true,
-        enableBlending: false,
+        enableBlending: true,
+        blendingSpeed: 0.16,
       }) ?? null;
 
     if (this.droneModel) {
       this.droneModel.root.parent = this.drone;
+      this._playDogAnim('Idle', true, 1.0);
     } else {
       const fb = MeshBuilder.CreateSphere('chDogFb', { diameter: 0.48, segments: 10 }, scene);
       fb.position.y = 0.28;
@@ -83,12 +87,34 @@ export class ChaserEntity {
     if (!next) return;
     if (this.currentAnim && this.currentAnim !== next) {
       this.currentAnim.stop();
+      next.enableBlending = true;
+      next.blendingSpeed = 0.16;
+    } else {
+      next.enableBlending = false;
     }
-    next.enableBlending = true;
-    next.blendingSpeed = 0.16;
     next.start(loop, speedRatio);
     this.currentAnim = next;
     this.currentAnimName = name;
+  }
+
+  private _playDogAnim(name: string, loop: boolean, speedRatio = 1.0): void {
+    if (!this.droneModel) return;
+    if (this.dogAnimName === name && this.dogAnim) {
+      this.dogAnim.speedRatio = speedRatio;
+      return;
+    }
+    const next = this.droneModel.getAnimation(name);
+    if (!next) return;
+    if (this.dogAnim && this.dogAnim !== next) {
+      this.dogAnim.stop();
+      next.enableBlending = true;
+      next.blendingSpeed = 0.16;
+    } else {
+      next.enableBlending = false;
+    }
+    next.start(loop, speedRatio);
+    this.dogAnim = next;
+    this.dogAnimName = name;
   }
 
   resetIntro(): void {
@@ -138,11 +164,19 @@ export class ChaserEntity {
       this._playAnim('Run', true, runRatio);
     }
 
-    // Guard dog lively bounding run right on the ground beside the Inspector!
-    const dogHop = isIdle ? Math.abs(Math.sin(this.phase * 0.45)) * 0.04 : Math.abs(Math.sin(this.phase * 1.35)) * 0.22;
-    this.drone.position.y = dogHop;
-    this.drone.rotation.x = isIdle ? 0 : Math.sin(this.phase * 1.35) * 0.16;
-    this.drone.rotation.z = Math.sin(this.phase * 0.65) * 0.08;
+    // Guard dog plays real skeletal Gallop (Run) / Idle animations beside the Inspector!
+    if (isIdle) {
+      this._playDogAnim('Idle', true, 1.0);
+      this.drone.position.y = 0;
+      this.drone.rotation.x = 0;
+      this.drone.rotation.z = 0;
+    } else {
+      const dogRunRatio = Math.max(1.1, Math.min(2.4, speed / 12.0));
+      this._playDogAnim('Run', true, dogRunRatio);
+      this.drone.position.y = 0;
+      this.drone.rotation.x = 0;
+      this.drone.rotation.z = Math.sin(this.phase * 0.65) * 0.04;
+    }
 
     this.root.setEnabled(!hideForJetpack && this.zOffset > -8.2);
   }
