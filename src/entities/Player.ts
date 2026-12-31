@@ -181,6 +181,7 @@ export class PlayerEntity {
       }
       this.isRolling = true;
       this.rollTimer = CONFIG.ROLL_DURATION;
+      this.rig.restartRoll();
       cb.onRoll?.();
       return true;
     }
@@ -299,6 +300,7 @@ export class PlayerEntity {
           this.pendingRollAfterDrop = false;
           this.isRolling = true;
           this.rollTimer = CONFIG.ROLL_DURATION;
+          this.rig.restartRoll();
         }
       }
     } else {

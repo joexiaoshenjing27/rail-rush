@@ -199,7 +199,7 @@ def add_inspector_props(arm_obj, head_z, chest_z):
     return props
 
 
-def strip_root_motion(act, lock_y=False):
+def strip_root_motion(act, lock_y=False, clamp_min_y=None):
     """Zero out horizontal X/Z root drift on mixamorig:Hips so every clip plays cleanly in-place."""
     if not hasattr(act, "layers"):
         return
@@ -211,6 +211,11 @@ def strip_root_motion(act, lock_y=False):
                         if fc.array_index in (0, 2) or (lock_y and fc.array_index == 1):
                             for kp in fc.keyframe_points:
                                 kp.co[1] = 0.0
+                            fc.update()
+                        elif clamp_min_y is not None and fc.array_index == 1:
+                            for kp in fc.keyframe_points:
+                                if kp.co[1] < clamp_min_y:
+                                    kp.co[1] = clamp_min_y
                             fc.update()
 
 
@@ -247,7 +252,8 @@ def remap_player_nla(arm_obj, is_chaser=False):
             continue
         act_use = src_act.copy()
         act_use.name = dst_name
-        strip_root_motion(act_use, lock_y=lock_y)
+        clamp_y = -40.0 if dst_name == "Roll" else None
+        strip_root_motion(act_use, lock_y=lock_y, clamp_min_y=clamp_y)
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = dst_name
         start = int(round(act_use.frame_range[0]))
@@ -374,22 +380,19 @@ def build_painted_subway_train():
         img.pack()
 
     # Exact normalized 8-row tapered cross-section matching dl_train.glb's side walls & curved roof!
-    # Each row: (half_x, y_abs, z, uv_v_on_front_face)
-    # In dl_train_tex.png (Blender UV origin bottom-left):
-    #   Front cab face (left half, mirrored across x=0) lives at:
-    #     u in [0.426 (outer wall), 0.662 (center door)]
-    #     v in [0.008 (bumper bottom z=0.745) .. 0.450 (roof top z=3.300)]
+    # Each row: (half_x, y_abs, z, u_outer, uv_v)
+    # In dl_train_tex.png, the painted front cab face is a TRAPEZOID whose outer left edge slants
+    # inward from u=0.428 at bottom (z<=1.134) to u=0.494 at roof top (z=3.300)!
     PROFILE_ROWS = [
-        (0.945, 6.578, 0.390, 0.008),  # lower chassis skirt
-        (0.945, 6.684, 0.740, 0.012),  # under-bumper
-        (1.054, 6.750, 0.745, 0.018),  # bumper lip
-        (1.070, 6.684, 0.897, 0.055),  # lower green bumper
-        (1.075, 6.684, 1.134, 0.115),  # green-to-orange beltline
-        (0.776, 6.369, 3.030, 0.395),  # slanted orange cab wall top
-        (0.706, 6.336, 3.206, 0.432),  # curved green roof shoulder
-        (0.608, 6.328, 3.300, 0.450),  # roof top edge
+        (0.945, 6.578, 0.390, 0.432, 0.008),  # lower chassis skirt
+        (0.945, 6.684, 0.740, 0.432, 0.015),  # under-bumper
+        (1.054, 6.750, 0.745, 0.428, 0.022),  # bumper lip
+        (1.070, 6.684, 0.897, 0.428, 0.060),  # lower green bumper
+        (1.075, 6.684, 1.134, 0.428, 0.120),  # green-to-orange beltline
+        (0.776, 6.369, 3.030, 0.478, 0.395),  # slanted orange cab wall top (inside painted trapezoid!)
+        (0.706, 6.336, 3.206, 0.488, 0.432),  # curved green roof shoulder
+        (0.608, 6.328, 3.300, 0.494, 0.450),  # roof top edge
     ]
-    U_OUTER = 0.428
     U_CENTER = 0.660
 
     bm = bmesh.new()
@@ -397,9 +400,8 @@ def build_painted_subway_train():
     uv_layer = bm.loops.layers.uv.verify()
 
     for end_sign in (1.0, -1.0):
-        # Create grid of vertices: row_verts[r] = (v_left, v_mid, v_right)
         row_verts = []
-        for hx, y_abs, z, _v in PROFILE_ROWS:
+        for hx, y_abs, z, _uo, _v in PROFILE_ROWS:
             yy = end_sign * y_abs
             vl = bm.verts.new((-hx, yy, z))
             vm = bm.verts.new((0.0, yy, z))
@@ -407,24 +409,21 @@ def build_painted_subway_train():
             row_verts.append((vl, vm, vr))
 
         for r in range(len(PROFILE_ROWS) - 1):
-            v0 = PROFILE_ROWS[r][3]
-            v1 = PROFILE_ROWS[r + 1][3]
+            uo0, v0 = PROFILE_ROWS[r][3], PROFILE_ROWS[r][4]
+            uo1, v1 = PROFILE_ROWS[r + 1][3], PROFILE_ROWS[r + 1][4]
             l0, m0, r0 = row_verts[r]
             l1, m1, r1 = row_verts[r + 1]
 
-            # Build left-half quad and right-half quad with outward-facing winding
             if end_sign > 0:
-                # Outward normal = +Y
                 f_left = bm.faces.new((l0, l1, m1, m0))
                 f_right = bm.faces.new((m0, m1, r1, r0))
-                uv_l = [(U_OUTER, v0), (U_OUTER, v1), (U_CENTER, v1), (U_CENTER, v0)]
-                uv_r = [(U_CENTER, v0), (U_CENTER, v1), (U_OUTER, v1), (U_OUTER, v0)]
+                uv_l = [(uo0, v0), (uo1, v1), (U_CENTER, v1), (U_CENTER, v0)]
+                uv_r = [(U_CENTER, v0), (U_CENTER, v1), (uo1, v1), (uo0, v0)]
             else:
-                # Outward normal = -Y
                 f_left = bm.faces.new((m0, m1, l1, l0))
                 f_right = bm.faces.new((r0, r1, m1, m0))
-                uv_l = [(U_CENTER, v0), (U_CENTER, v1), (U_OUTER, v1), (U_OUTER, v0)]
-                uv_r = [(U_OUTER, v0), (U_OUTER, v1), (U_CENTER, v1), (U_CENTER, v0)]
+                uv_l = [(U_CENTER, v0), (U_CENTER, v1), (uo1, v1), (uo0, v0)]
+                uv_r = [(uo0, v0), (uo1, v1), (U_CENTER, v1), (U_CENTER, v0)]
 
             f_left.material_index = 0
             f_right.material_index = 0
@@ -485,12 +484,13 @@ def build_matching_train_ramp():
     hw_bot = W * 0.48
     hw_top = 0.62  # tapers smoothly to match train roof width (0.608m)!
     hl = L * 0.5
+    top_y = -hl - 0.44  # extend top edge flush onto the train's slanted roof edge (zero gap!)
     v0 = bm.verts.new((-hw_bot,  hl, 0.0))
     v1 = bm.verts.new(( hw_bot,  hl, 0.0))
     v2 = bm.verts.new(( hw_bot, -hl, 0.0))
     v3 = bm.verts.new((-hw_bot, -hl, 0.0))
-    v4 = bm.verts.new((-hw_top, -hl, H))
-    v5 = bm.verts.new(( hw_top, -hl, H))
+    v4 = bm.verts.new((-hw_top, top_y, H))
+    v5 = bm.verts.new(( hw_top, top_y, H))
     v6 = bm.verts.new((-hw_bot,  hl, 0.14))
     v7 = bm.verts.new(( hw_bot,  hl, 0.14))
     bm.faces.new((v0, v1, v2, v3))

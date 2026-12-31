@@ -278,9 +278,9 @@ export class CharacterRig {
     this.jetFlameR = makeFlame('jetFlameR', tankR);
   }
 
-  private _playAnim(name: string, loop: boolean, speedRatio = 1.0): void {
+  private _playAnim(name: string, loop: boolean, speedRatio = 1.0, snap = false): void {
     if (!this.glbModel) return;
-    if (this.currentAnimName === name && this.currentAnim) {
+    if (this.currentAnimName === name && this.currentAnim && !snap) {
       this.currentAnim.speedRatio = speedRatio;
       return;
     }
@@ -288,14 +288,24 @@ export class CharacterRig {
     if (!next) return;
     if (this.currentAnim && this.currentAnim !== next) {
       this.currentAnim.stop();
-      next.enableBlending = true;
-      next.blendingSpeed = 0.16;
+      next.enableBlending = !snap;
+      next.blendingSpeed = 0.18;
     } else {
+      if (snap) next.stop();
       next.enableBlending = false;
     }
     next.start(loop, speedRatio);
     this.currentAnim = next;
     this.currentAnimName = name;
+  }
+
+  /** Restart Roll immediately from frame 0 with zero slow-blend drift */
+  restartRoll(): void {
+    if (!this.glbModel) return;
+    const rollAg = this.glbModel.getAnimation('Roll');
+    const clipSec = rollAg ? Math.max(0.3, rollAg.to - rollAg.from) : 1.44;
+    const ratio = Math.max(1.5, Math.min(3.0, clipSec / CONFIG.ROLL_DURATION));
+    this._playAnim('Roll', false, ratio, true);
   }
 
   /** Lively idle animation on the title screen */
@@ -373,9 +383,13 @@ export class CharacterRig {
     }
 
     if (s.isRolling) {
-      this.modelPivot.position.y = damp(this.modelPivot.position.y, 0, 24, dt);
-      // 44f Mixamo roll (~1.47s at 1x) scaled to 2.15x completes a crisp full somersault in 0.65s
-      this._playAnim('Roll', false, 2.15);
+      this.modelPivot.position.y = 0;
+      const rollAg = this.glbModel?.getAnimation('Roll');
+      const clipSec = rollAg ? Math.max(0.3, rollAg.to - rollAg.from) : 1.44;
+      const ratio = Math.max(1.5, Math.min(3.0, clipSec / CONFIG.ROLL_DURATION));
+      if (this.currentAnimName !== 'Roll' || !this.currentAnim?.isPlaying) {
+        this._playAnim('Roll', false, ratio, true);
+      }
       return;
     }
 
