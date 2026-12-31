@@ -658,8 +658,8 @@ export class TrackGenerator {
 
   /** True if an oncoming train (-Z) spawned at `spawnZ` has a 100% clear rail corridor ahead of it. */
   private _isCorridorClearForOncoming(lane: number, spawnZ: number, currentChunk: TrackChunk): boolean {
-    // Check 95m ahead in -Z (where the oncoming train will drive while visible to the player)
-    return !this._hasLaneObstacleInZRange(lane, spawnZ - 95, spawnZ + 16, currentChunk);
+    // Check 62m ahead in -Z (exact distance the oncoming train drives once activated at 85m!)
+    return !this._hasLaneObstacleInZRange(lane, spawnZ - 62, spawnZ + 12, currentChunk);
   }
 
   private _populateFromPattern(chunk: TrackChunk): void {
@@ -728,9 +728,9 @@ export class TrackGenerator {
           let isOncoming = cell === 'oncoming_train';
           const hasRamp = cell === 'ramp_train';
 
-          // Proactive corridor check: only spawn an oncoming train if its 95m -Z path is 100% clear!
+          // Proactive corridor check: only spawn an oncoming train if its 62m -Z travel path is 100% clear!
           if (isOncoming) {
-            const spawnZ = worldZ + 14;
+            const spawnZ = worldZ + 28;
             if (!this._isCorridorClearForOncoming(lane, spawnZ, chunk)) {
               isOncoming = false;
               if (this._hasLaneObstacleInZRange(lane, worldZ - 14, worldZ + 14, chunk)) {
@@ -745,8 +745,8 @@ export class TrackGenerator {
           const train = this.trainFactory.create(hasRamp, moving, direction);
           train.lane = lane;
           train.x = CONFIG.LANE_X[lane];
-          train.z = isOncoming ? worldZ + 14 : worldZ;
-          train.speed = isOncoming ? 13 + Math.min(9, chunk.zStart * 0.005) : 0;
+          train.z = isOncoming ? worldZ + 28 : worldZ;
+          train.speed = isOncoming ? 12.5 + Math.min(8, chunk.zStart * 0.004) : 0;
 
           // Match speed with any same-lane oncoming train ahead so they never overtake/clip each other
           if (isOncoming) {
@@ -765,6 +765,18 @@ export class TrackGenerator {
           }
 
           if (!hasRamp) hardBlockedCount += 1;
+
+          // Classic Subway Surfers rising coin line up the train ramp!
+          if (hasRamp) {
+            const frontZ = worldZ - CONFIG.TRAIN_LENGTH * 0.5;
+            const rampCoins = 4;
+            for (let ri = 0; ri < rampCoins; ri++) {
+              const frac = (ri + 0.5) / rampCoins;
+              const rz = frontZ - CONFIG.RAMP_LENGTH + frac * CONFIG.RAMP_LENGTH;
+              const ry = frac * CONFIG.TRAIN_HEIGHT + 0.85;
+              chunk.coins.push(this.pickups.acquireCoin(CONFIG.LANE_X[lane], ry, rz));
+            }
+          }
 
           if (row.roofCoins?.[lane] && !isOncoming) {
             const coinStart = worldZ - 4.8;
@@ -929,7 +941,7 @@ export class TrackGenerator {
           onOncomingWarn?.();
         }
 
-        if (t.direction === -1 && distAhead < 145) {
+        if (t.direction === -1 && distAhead < 85) {
           t.z -= t.speed * dt;
           t.root.position.z = t.z;
         } else if (t.direction === 1 && distAhead < 75) {

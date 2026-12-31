@@ -91,10 +91,17 @@ export class TrainFactory {
     const liveryMat = this.mats.trainMaterials[id % this.mats.trainMaterials.length];
 
     // =========================================
-    // 1. BLENDER-SCULPTED AERODYNAMIC SUBWAY CAR
+    // 1. AUTHENTIC PAINTED SUBWAY SURFERS CAR (3 classic liveries!)
     // =========================================
+    const parkedKeys = ['train', 'train_blue', 'train_yellow'] as const;
+    const movingKeys = ['train_yellow', 'train_blue'] as const;
+    const modelKey =
+      direction === -1
+        ? movingKeys[id % movingKeys.length]
+        : parkedKeys[id % parkedKeys.length];
+
     let body: Mesh;
-    const trainInst = assets?.instantiate('train', `train_${id}`, {
+    const trainInst = assets?.instantiate(modelKey, `train_${id}`, {
       doNotInstantiate: true,
       enableBlending: false,
       shadowGen: this.shadowGen,
@@ -102,13 +109,7 @@ export class TrainFactory {
 
     if (trainInst) {
       trainInst.root.parent = root;
-      const bodyMesh = trainInst.meshes.find((m) => m.name.endsWith('TrainBody')) as Mesh | undefined;
-      if (bodyMesh) {
-        bodyMesh.material = liveryMat;
-        body = bodyMesh;
-      } else {
-        body = (trainInst.meshes[0] as Mesh) ?? MeshBuilder.CreateBox(`trainBodyFb_${id}`, { width: w, height: h, depth: len }, this.scene);
-      }
+      body = (trainInst.meshes[0] as Mesh) ?? MeshBuilder.CreateBox(`trainBodyFb_${id}`, { width: w, height: h, depth: len }, this.scene);
     } else {
       // Fallback box if train.glb unavailable
       body = MeshBuilder.CreateBox(`trainBody_${id}`, { width: w, height: h, depth: len }, this.scene);
@@ -120,86 +121,57 @@ export class TrainFactory {
     }
 
     // =========================================
-    // 2. MOVING TRAIN LIGHTS & ROOF BEACON
+    // 2. MOVING TRAIN HEADLIGHT GLOW (clean authentic Subway Surfers headlights, NO clunky roof siren!)
     // =========================================
     let beam: Mesh | null = null;
     if (direction === -1) {
-      // Oncoming train (-Z): bright headlight cone facing player + red roof warning beacon
-      const darkSteel = this.mats.getToon('#1e293b', 0.1);
-      const beamMat = this.mats.createGlow('#fef08a', 0.2);
-      beam = MeshBuilder.CreateCylinder(
-        `beam_${id}`,
-        { diameterTop: 0.24, diameterBottom: 2.6, height: 5.2, tessellation: 14 },
-        this.scene
-      );
-      beam.rotation.x = Math.PI / 2;
-      beam.position.set(0, 1.05, -halfLen - 2.65);
-      beam.material = beamMat;
-      beam.parent = root;
+      // Subtle translucent twin headlight glow + ground light strip ahead of oncoming train (-Z)
+      const headGlow = this.mats.createGlow('#fef08a', 0.95);
+      const beamMat = this.mats.createGlow('#fef9c3', 0.14);
 
-      const beaconBase = MeshBuilder.CreateCylinder(
-        `beaconBase_${id}`,
-        { diameter: 0.28, height: 0.1, tessellation: 12 },
-        this.scene
-      );
-      beaconBase.position.set(0, h + 0.05, -halfLen + 0.45);
-      beaconBase.material = darkSteel;
-      beaconBase.parent = root;
-
-      const beaconDome = MeshBuilder.CreateSphere(
-        `beaconDome_${id}`,
-        { diameter: 0.24, segments: 12 },
-        this.scene
-      );
-      beaconDome.position.set(0, h + 0.14, -halfLen + 0.45);
-      beaconDome.material = this.mats.createGlow('#ef4444');
-      beaconDome.parent = root;
-    } else if (direction === 1) {
-      // Forward-moving train (+Z): bright cyan/amber rear marker lights + front headlight cone
-      const darkSteel = this.mats.getToon('#1e293b', 0.1);
-      const cyanGlow = this.mats.createGlow('#22d3ee');
-      const beamMat = this.mats.createGlow('#fef08a', 0.18);
-
-      beam = MeshBuilder.CreateCylinder(
-        `fwdBeam_${id}`,
-        { diameterTop: 0.24, diameterBottom: 2.4, height: 4.8, tessellation: 14 },
-        this.scene
-      );
-      beam.rotation.x = -Math.PI / 2;
-      beam.position.set(0, 1.05, halfLen + 2.4);
-      beam.material = beamMat;
-      beam.parent = root;
-
-      // Twin glowing cyan taillights facing the approaching player (-Z rear)
-      for (const tx of [-0.68, 0.68]) {
-        const tail = MeshBuilder.CreateSphere(
-          `tailLight_${id}_${tx}`,
-          { diameter: 0.28, segments: 10 },
+      for (const lx of [-0.64, 0.64]) {
+        const halo = MeshBuilder.CreateSphere(
+          `hlHalo_${id}_${lx}`,
+          { diameter: 0.42, segments: 10 },
           this.scene
         );
-        tail.position.set(tx, 1.35, -halfLen - 0.08);
+        halo.position.set(lx, 0.98, -halfLen - 0.14);
+        halo.material = headGlow;
+        halo.parent = root;
+      }
+
+      // Soft ground light pool projected onto the tracks ahead of the oncoming train
+      beam = MeshBuilder.CreateBox(
+        `beam_${id}`,
+        { width: 2.0, height: 0.04, depth: 5.5 },
+        this.scene
+      );
+      beam.position.set(0, 0.08, -halfLen - 2.9);
+      beam.material = beamMat;
+      beam.parent = root;
+    } else if (direction === 1) {
+      const cyanGlow = this.mats.createGlow('#22d3ee', 0.9);
+      const beamMat = this.mats.createGlow('#fef08a', 0.14);
+
+      beam = MeshBuilder.CreateBox(
+        `fwdBeam_${id}`,
+        { width: 2.0, height: 0.04, depth: 4.5 },
+        this.scene
+      );
+      beam.position.set(0, 0.08, halfLen + 2.4);
+      beam.material = beamMat;
+      beam.parent = root;
+
+      for (const tx of [-0.64, 0.64]) {
+        const tail = MeshBuilder.CreateSphere(
+          `tailLight_${id}_${tx}`,
+          { diameter: 0.3, segments: 10 },
+          this.scene
+        );
+        tail.position.set(tx, 0.98, -halfLen - 0.1);
         tail.material = cyanGlow;
         tail.parent = root;
       }
-
-      // Roof beacon (cyan) so players spot jumpable forward-cruising trains easily
-      const beaconBase = MeshBuilder.CreateCylinder(
-        `fwdBeaconBase_${id}`,
-        { diameter: 0.28, height: 0.1, tessellation: 12 },
-        this.scene
-      );
-      beaconBase.position.set(0, h + 0.05, -halfLen + 0.55);
-      beaconBase.material = darkSteel;
-      beaconBase.parent = root;
-
-      const beaconDome = MeshBuilder.CreateSphere(
-        `fwdBeaconDome_${id}`,
-        { diameter: 0.24, segments: 12 },
-        this.scene
-      );
-      beaconDome.position.set(0, h + 0.14, -halfLen + 0.55);
-      beaconDome.material = cyanGlow;
-      beaconDome.parent = root;
     }
 
     // =========================================

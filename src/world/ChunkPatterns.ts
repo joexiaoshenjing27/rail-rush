@@ -30,42 +30,53 @@ export interface ChunkPattern {
 }
 
 export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
-  // Difficulty 1 — Flowing, staggered warmups (NO crowded 3-across walls!)
+  // =========================================================================
+  // DIFFICULTY 1 — Authentic Subway Surfers Intro Yard:
+  // Coupled 2-car train columns, clear ramp-up roofs, rhythmic low/high barriers
+  // =========================================================================
   {
     id: 'd1_open_slalom',
     difficulty: 1,
     rows: [
       { zOffset: 8, lanes: ['low', 'coins', 'empty'] },
-      { zOffset: 20, lanes: ['empty', 'empty', 'bush'] },
+      { zOffset: 20, lanes: ['empty', 'empty', 'jump_only'] },
       { zOffset: 32, lanes: ['coins', 'high', 'empty'] },
     ],
   },
   {
-    id: 'd1_ramp_intro',
+    id: 'd1_ramp_coupled_center',
     difficulty: 1,
     rows: [
-      { zOffset: 12, lanes: ['empty', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 26.2, lanes: ['empty', 'train', 'empty'], roofCoins: [false, true, false] },
-      { zOffset: 34, lanes: ['jump_only', 'empty', 'empty'] },
+      // Classic 2-car coupled center train column with ramp entry (gap = 0.35m!)
+      { zOffset: 13.0, lanes: ['coins', 'ramp_train', 'empty'], roofCoins: [false, true, false] },
+      { zOffset: 26.85, lanes: ['low', 'train', 'coins'], roofCoins: [false, true, false] },
     ],
   },
   {
     id: 'd1_barrier_rhythm',
     difficulty: 1,
     rows: [
-      // Staggered Jump-then-Roll rhythm with breathing room
       { zOffset: 9, lanes: ['coin_arc', 'empty', 'empty'] },
       { zOffset: 20, lanes: ['empty', 'coins', 'low'] },
-      { zOffset: 30, lanes: ['high', 'empty', 'empty'] },
+      { zOffset: 31, lanes: ['high', 'empty', 'empty'] },
     ],
   },
   {
-    id: 'd1_side_trains',
+    id: 'd1_coupled_flank_yard',
     difficulty: 1,
     rows: [
-      { zOffset: 12, lanes: ['train', 'coins', 'empty'] },
-      { zOffset: 24, lanes: ['empty', 'bush', 'empty'] },
-      { zOffset: 33, lanes: ['empty', 'empty', 'train'] },
+      // Classic Subway Surfers 2-car parked column on left + open center/right slalom
+      { zOffset: 13.0, lanes: ['train', 'coins', 'empty'] },
+      { zOffset: 26.85, lanes: ['train', 'low', 'coins'] },
+    ],
+  },
+  {
+    id: 'd1_ramp_right_yard',
+    difficulty: 1,
+    rows: [
+      // Coupled 2-car column on right with ramp + left flank car
+      { zOffset: 13.0, lanes: ['empty', 'coins', 'ramp_train'], roofCoins: [false, false, true] },
+      { zOffset: 26.85, lanes: ['high', 'empty', 'train'], roofCoins: [false, false, true] },
     ],
   },
   {
@@ -73,80 +84,94 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     difficulty: 1,
     rows: [
       { zOffset: 10, lanes: ['high', 'empty', 'coins'] },
-      { zOffset: 22, lanes: ['empty', 'low', 'empty'] },
-      { zOffset: 33, lanes: ['coins', 'empty', 'jump_only'] },
-    ],
-  },
-  {
-    id: 'd1_bush_park',
-    difficulty: 1,
-    rows: [
-      { zOffset: 9, lanes: ['bush', 'coins', 'empty'] },
-      { zOffset: 21, lanes: ['empty', 'coin_arc', 'empty'] },
-      { zOffset: 32, lanes: ['empty', 'empty', 'low'] },
+      { zOffset: 21, lanes: ['empty', 'low', 'empty'] },
+      { zOffset: 32, lanes: ['coins', 'empty', 'jump_only'] },
     ],
   },
 
-  // Difficulty 2 — Faster switching, oncoming trains, staggered combos
+  // =========================================================================
+  // DIFFICULTY 2 — Classic 2-Lane Train Yards + Dedicated Oncoming Express Lanes
+  // Every oncoming_train lane is 100% clear of static obstacles in that chunk!
+  // =========================================================================
   {
-    id: 'd2_oncoming_center',
+    id: 'd2_oncoming_center_express',
     difficulty: 2,
     rows: [
-      { zOffset: 11, lanes: ['coins', 'oncoming_train', 'empty'] },
-      { zOffset: 23, lanes: ['empty', 'empty', 'low'] },
-      { zOffset: 33, lanes: ['high', 'empty', 'coins'] },
+      // Center lane is a 100% dedicated oncoming express rail; left/right have clean slalom
+      { zOffset: 12.0, lanes: ['coins', 'oncoming_train', 'empty'] },
+      { zOffset: 26.0, lanes: ['low', 'empty', 'coins'] },
     ],
   },
   {
-    id: 'd2_double_train_ramp',
+    id: 'd2_twin_coupled_ramp',
     difficulty: 2,
     rows: [
-      { zOffset: 13, lanes: ['ramp_train', 'train', 'coins'], roofCoins: [true, false, false] },
-      { zOffset: 27.2, lanes: ['train', 'train', 'empty'], roofCoins: [true, true, false] },
+      // Iconic 2-lane coupled train yard: ramp up left, hop across to coupled center train, right track open!
+      { zOffset: 13.0, lanes: ['ramp_train', 'train', 'coins'], roofCoins: [true, false, false] },
+      { zOffset: 26.85, lanes: ['train', 'train', 'high'], roofCoins: [true, true, false] },
+    ],
+  },
+  {
+    id: 'd2_oncoming_left_with_ramp',
+    difficulty: 2,
+    rows: [
+      // Left lane: dedicated oncoming express; Center: ramp onto 2-car coupled column; Right: coin escape
+      { zOffset: 13.0, lanes: ['oncoming_train', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
+      { zOffset: 26.85, lanes: ['empty', 'train', 'low'], roofCoins: [false, true, false] },
+    ],
+  },
+  {
+    id: 'd2_oncoming_right_yard',
+    difficulty: 2,
+    rows: [
+      // Left: 2-car coupled train; Center: clear slalom; Right: dedicated oncoming express
+      { zOffset: 13.0, lanes: ['train', 'coins', 'oncoming_train'] },
+      { zOffset: 26.85, lanes: ['train', 'high', 'empty'] },
     ],
   },
   {
     id: 'd2_wall_gauntlet',
     difficulty: 2,
     rows: [
-      // Staggered Jump -> Roll -> Sidestep combo instead of 3-across walls
       { zOffset: 8, lanes: ['empty', 'coin_arc', 'empty'] },
       { zOffset: 17, lanes: ['wall', 'empty', 'empty'] },
-      { zOffset: 24, lanes: ['empty', 'high', 'empty'] },
+      { zOffset: 25, lanes: ['empty', 'high', 'empty'] },
       { zOffset: 34, lanes: ['empty', 'empty', 'bush'] },
     ],
   },
   {
-    id: 'd2_oncoming_flank',
+    id: 'd2_coupled_right_roof_hop',
     difficulty: 2,
     rows: [
-      { zOffset: 12, lanes: ['oncoming_train', 'coins', 'empty'] },
-      { zOffset: 24, lanes: ['empty', 'empty', 'high'] },
-      { zOffset: 32, lanes: ['low', 'coins', 'oncoming_train'] },
-    ],
-  },
-  {
-    id: 'd2_roof_jump_chain',
-    difficulty: 2,
-    rows: [
-      { zOffset: 13, lanes: ['empty', 'coins', 'ramp_train'], roofCoins: [false, false, true] },
-      { zOffset: 27.2, lanes: ['empty', 'train', 'train'], roofCoins: [false, true, true] },
-      { zOffset: 34, lanes: ['high', 'empty', 'empty'] },
+      // Ramp up right -> hop onto coupled center & right roofs
+      { zOffset: 13.0, lanes: ['coins', 'train', 'ramp_train'], roofCoins: [false, false, true] },
+      { zOffset: 26.85, lanes: ['low', 'train', 'train'], roofCoins: [false, true, true] },
     ],
   },
 
-  // Difficulty 3 — High intensity, still staggered & readable!
+  // =========================================================================
+  // DIFFICULTY 3 — High-Speed Subway Surfers Express Yards (Still Fair & Clear!)
+  // =========================================================================
   {
-    id: 'd3_express_duo',
+    id: 'd3_express_corridor',
     difficulty: 3,
     rows: [
-      { zOffset: 10, lanes: ['oncoming_train', 'empty', 'empty'] },
-      { zOffset: 18, lanes: ['empty', 'low', 'train'] },
-      { zOffset: 30, lanes: ['coins', 'oncoming_train', 'empty'] },
+      // Left dedicated oncoming express, Right 2-car coupled train, Center escape + hurdle
+      { zOffset: 13.0, lanes: ['oncoming_train', 'coins', 'train'] },
+      { zOffset: 26.85, lanes: ['empty', 'low', 'train'] },
     ],
   },
   {
-    id: 'd3_triple_threat',
+    id: 'd3_skyway_coupled_express',
+    difficulty: 3,
+    rows: [
+      // Left 2-car coupled, Center ramp-up 2-car coupled, Right dedicated oncoming express!
+      { zOffset: 13.0, lanes: ['train', 'ramp_train', 'oncoming_train'], roofCoins: [false, true, false] },
+      { zOffset: 26.85, lanes: ['train', 'train', 'empty'], roofCoins: [true, true, false] },
+    ],
+  },
+  {
+    id: 'd3_triple_rhythm',
     difficulty: 3,
     rows: [
       { zOffset: 8, lanes: ['wall', 'high', 'empty'] },
@@ -156,34 +181,17 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     ],
   },
   {
-    id: 'd3_skyway_express',
+    id: 'd3_canyon_coupled',
     difficulty: 3,
     rows: [
-      { zOffset: 13, lanes: ['train', 'ramp_train', 'coins'], roofCoins: [false, true, false] },
-      { zOffset: 27.2, lanes: ['train', 'train', 'empty'], roofCoins: [true, true, false] },
-    ],
-  },
-  {
-    id: 'd3_oncoming_weave',
-    difficulty: 3,
-    rows: [
-      { zOffset: 11, lanes: ['empty', 'oncoming_train', 'low'] },
-      { zOffset: 23, lanes: ['high', 'empty', 'empty'] },
-      { zOffset: 31, lanes: ['oncoming_train', 'coin_arc', 'empty'] },
-    ],
-  },
-  {
-    id: 'd3_canyon_run',
-    difficulty: 3,
-    rows: [
-      { zOffset: 13, lanes: ['ramp_train', 'empty', 'train'], roofCoins: [true, false, false] },
-      { zOffset: 27.2, lanes: ['train', 'empty', 'train'], roofCoins: [true, false, false] },
-      { zOffset: 34, lanes: ['empty', 'low', 'empty'] },
+      // Outer lanes have 2-car coupled trains (left has ramp!), center lane is high-speed slalom
+      { zOffset: 13.0, lanes: ['ramp_train', 'coins', 'train'], roofCoins: [true, false, false] },
+      { zOffset: 26.85, lanes: ['train', 'high', 'train'], roofCoins: [true, false, false] },
     ],
   },
 
   // =========================================================================
-  // ICONIC TRAIN-SURF CHAINS (连续列车车顶连跳：斜坡上车 -> 跨缝/换道/迎面列车连跳)
+  // ICONIC TRAIN-SURF CHAINS (连续列车车顶连跳：斜坡上车 -> 5.5m 跨缝/双排/迎面列车连跳)
   // =========================================================================
   {
     id: 'd1_surf_entry_center',
@@ -191,14 +199,14 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'entry',
     rows: [
       {
-        zOffset: 10,
+        zOffset: 12.5,
         lanes: ['coins', 'ramp_train', 'empty'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
       },
       {
-        // 5.2m forgiving jump gap between z=10 (back=16.75) and z=28.7 (front=21.95)
-        zOffset: 28.7,
+        // Clean 5.5m roof-to-roof jump gap (12.5+6.75=19.25 to 31.5-6.75=24.75)
+        zOffset: 31.5,
         lanes: ['train', 'train', 'low'],
         roofCoins: [true, true, false],
         roofJumpArc: [true, false, false],
@@ -211,14 +219,14 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'entry',
     rows: [
       {
-        zOffset: 10,
-        lanes: ['ramp_train', 'empty', 'oncoming_train'],
+        zOffset: 12.5,
+        lanes: ['ramp_train', 'coins', 'oncoming_train'],
         roofCoins: [true, false, false],
         roofJumpArc: [true, false, false],
       },
       {
-        zOffset: 28.7,
-        lanes: ['train', 'train', 'coins'],
+        zOffset: 31.5,
+        lanes: ['train', 'train', 'empty'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
       },
@@ -230,14 +238,13 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // Twin-Roof Coin Corridor: two coupled parallel trains BOTH lined with roof coins
-        // so players who master rapid A-D-A-D roof zigzag can sweep both lanes at once!
-        zOffset: 10,
+        // Twin-Roof Coin Corridor: tightly coupled parallel trains (Δz=13.85m) BOTH lined with roof coins
+        zOffset: 12.5,
         lanes: ['train', 'train', 'coins'],
         roofCoins: [true, true, false],
       },
       {
-        zOffset: 24.2,
+        zOffset: 26.35,
         lanes: ['train', 'train', 'low'],
         roofCoins: [true, true, false],
         roofJumpArc: [false, true, false],
@@ -250,14 +257,13 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // Staggered roof-to-roof zig-zag with generous jump arcs
-        zOffset: 9.5,
+        zOffset: 12.5,
         lanes: ['train', 'train', 'coins'],
         roofCoins: [true, false, false],
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 28.2,
+        zOffset: 31.5,
         lanes: ['low', 'train', 'train'],
         roofCoins: [false, true, true],
         roofJumpArc: [false, false, true],
@@ -270,76 +276,16 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'chain',
     rows: [
       {
-        // Classic oncoming train driving toward the player (-Z) in center lane, flanked by static roof & coin escape
-        zOffset: 10,
+        // Dedicated center oncoming express flanked by coupled left roof & right escape
+        zOffset: 12.5,
         lanes: ['train', 'oncoming_train', 'coins'],
         roofCoins: [true, false, false],
-        roofJumpArc: [true, false, false],
       },
       {
-        zOffset: 28.5,
-        lanes: ['train', 'empty', 'oncoming_train'],
+        zOffset: 26.35,
+        lanes: ['train', 'empty', 'high'],
         roofCoins: [true, false, false],
         roofJumpArc: [true, false, false],
-      },
-    ],
-  },
-  {
-    id: 'd2_surf_chain_oncoming_wave',
-    difficulty: 2,
-    surfRole: 'chain',
-    rows: [
-      {
-        // Oncoming train in left lane drives clear toward -Z; right lane is clear for row 1 oncoming train
-        zOffset: 9.5,
-        lanes: ['oncoming_train', 'train', 'empty'],
-        roofCoins: [false, true, false],
-        roofJumpArc: [false, true, false],
-      },
-      {
-        zOffset: 28.2,
-        lanes: ['train', 'train', 'oncoming_train'],
-        roofCoins: [true, true, false],
-        roofJumpArc: [true, false, false],
-      },
-    ],
-  },
-  {
-    id: 'd3_surf_chain_oncoming_rush',
-    difficulty: 3,
-    surfRole: 'chain',
-    rows: [
-      {
-        // High-speed oncoming express on left, open coin escape in center & right
-        zOffset: 9.5,
-        lanes: ['oncoming_train', 'coins', 'empty'],
-        roofCoins: [false, false, false],
-      },
-      {
-        zOffset: 28.5,
-        lanes: ['train', 'low', 'oncoming_train'],
-        roofCoins: [true, false, false],
-        roofJumpArc: [true, false, false],
-      },
-    ],
-  },
-  {
-    id: 'd3_surf_chain_express_river',
-    difficulty: 3,
-    surfRole: 'chain',
-    rows: [
-      {
-        // High-speed continuous train river with guaranteed center/side ground escape!
-        zOffset: 9.5,
-        lanes: ['oncoming_train', 'train', 'coins'],
-        roofCoins: [false, true, false],
-        roofJumpArc: [false, true, false],
-      },
-      {
-        zOffset: 28.2,
-        lanes: ['train', 'low', 'train'],
-        roofCoins: [true, false, true],
-        roofJumpArc: [true, false, true],
       },
     ],
   },
@@ -349,16 +295,16 @@ export const CHUNK_PATTERNS: readonly ChunkPattern[] = [
     surfRole: 'entry',
     rows: [
       {
-        zOffset: 10,
+        zOffset: 12.5,
         lanes: ['oncoming_train', 'ramp_train', 'coins'],
         roofCoins: [false, true, false],
         roofJumpArc: [false, true, false],
       },
       {
-        zOffset: 28.7,
-        lanes: ['train', 'train', 'low'],
-        roofCoins: [true, true, false],
-        roofJumpArc: [true, false, false],
+        zOffset: 31.5,
+        lanes: ['empty', 'train', 'train'],
+        roofCoins: [false, true, true],
+        roofJumpArc: [false, true, false],
       },
     ],
   },

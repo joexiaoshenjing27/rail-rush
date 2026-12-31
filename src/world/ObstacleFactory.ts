@@ -2,6 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { MaterialLibrary } from '../render/Materials';
+import { AssetLoader } from '../render/AssetLoader';
 
 export type BarrierType = 'low' | 'jump_only' | 'bush' | 'high' | 'wall' | 'pillar';
 
@@ -27,76 +28,53 @@ export class ObstacleFactory {
   createBarrier(type: BarrierType): BarrierEntity {
     const id = this.counter++;
     const root = new TransformNode(`bar_${type}_${id}`, this.scene);
+    const assets = AssetLoader.getForScene(this.scene);
     const steelDark = this.mats.getToon('#1e293b', 0.08);
     const steelMid = this.mats.getToon('#475569', 0.08);
+    const tealPost = this.mats.getToon('#0f766e', 0.1);
     const amberGlow = this.mats.createGlow('#facc15');
     const redGlow = this.mats.createGlow('#ef4444');
     const greenGlow = this.mats.createGlow('#22c55e');
 
     if (type === 'low') {
-      // 1. Classic Subway Surfers Dual-Pass Barrier (JUMP OR ROLL UNDER!)
-      // Elevated red/white striped plank (y=1.02..1.44) with completely open space underneath!
-      for (const side of [-1, 1]) {
-        const lx = side * 0.96;
-        // Slender side A-frame legs placed wide outside the roll corridor
-        const legF = MeshBuilder.CreateBox(`bLF_${id}_${side}`, { width: 0.11, height: 1.44, depth: 0.1 }, this.scene);
-        legF.position.set(lx, 0.72, -0.14);
-        legF.rotation.x = 0.18;
-        legF.material = steelDark;
-        legF.parent = root;
-
-        const legB = MeshBuilder.CreateBox(`bLB_${id}_${side}`, { width: 0.11, height: 1.44, depth: 0.1 }, this.scene);
-        legB.position.set(lx, 0.72, 0.14);
-        legB.rotation.x = -0.18;
-        legB.material = steelDark;
-        legB.parent = root;
-
-        // Metal foot skid
-        const foot = MeshBuilder.CreateBox(`bFt_${id}_${side}`, { width: 0.2, height: 0.08, depth: 0.62 }, this.scene);
-        foot.position.set(lx, 0.04, 0);
-        foot.material = steelMid;
-        foot.parent = root;
-
-        // Top corner amber warning reflector
-        const refl = MeshBuilder.CreateBox(`bRf_${id}_${side}`, { width: 0.16, height: 0.14, depth: 0.14 }, this.scene);
-        refl.position.set(lx, 1.5, 0);
-        refl.material = amberGlow;
-        refl.parent = root;
+      // 1. Classic Subway Surfers Dual-Pass Hurdle (JUMP OR ROLL UNDER!)
+      const inst = assets?.instantiate('barrier_low', `bLow_${id}`, {
+        doNotInstantiate: true,
+        enableBlending: false,
+      });
+      if (inst) {
+        inst.root.parent = root;
+      } else {
+        for (const side of [-1, 1]) {
+          const leg = MeshBuilder.CreateBox(`bLF_${id}_${side}`, { width: 0.14, height: 1.44, depth: 0.2 }, this.scene);
+          leg.position.set(side * 0.98, 0.72, 0);
+          leg.material = tealPost;
+          leg.parent = root;
+        }
+        const plank = MeshBuilder.CreateBox(`bBar_${id}`, { width: 2.22, height: 0.42, depth: 0.24 }, this.scene);
+        plank.position.set(0, 1.23, 0);
+        plank.material = this.mats.lowBarrierMat;
+        plank.parent = root;
       }
-
-      // Main red/white diagonal striped plank suspended at y=1.02..1.44 (clear 1.02m roll gap below!)
-      const plank = MeshBuilder.CreateBox(`bBar_${id}`, { width: 2.22, height: 0.42, depth: 0.24 }, this.scene);
-      plank.position.set(0, 1.23, 0);
-      plank.material = this.mats.lowBarrierMat;
-      plank.parent = root;
     } else if (type === 'jump_only') {
-      // 2. Classic Subway Surfers Solid-Base Barrier (JUMP ONLY — blocked to the ground, cannot roll!)
-      // Heavy concrete/steel lower skirt + red/white striped top board (y=0..1.18)
-      const base = MeshBuilder.CreateBox(`bJB_${id}`, { width: 2.18, height: 0.72, depth: 0.44 }, this.scene);
-      base.position.set(0, 0.36, 0);
-      base.material = steelMid;
-      base.parent = root;
+      // 2. Classic Subway Surfers Solid-Base Roadblock (JUMP ONLY — alternates red/white roadblock & concrete barrier!)
+      const key = id % 3 === 0 ? 'barrier_cement' : 'barrier_jump';
+      const inst = assets?.instantiate(key, `bJump_${id}`, {
+        doNotInstantiate: true,
+        enableBlending: false,
+      });
+      if (inst) {
+        inst.root.parent = root;
+      } else {
+        const base = MeshBuilder.CreateBox(`bJB_${id}`, { width: 2.18, height: 0.72, depth: 0.44 }, this.scene);
+        base.position.set(0, 0.36, 0);
+        base.material = steelMid;
+        base.parent = root;
 
-      const trim = MeshBuilder.CreateBox(`bJT_${id}`, { width: 2.24, height: 0.12, depth: 0.5 }, this.scene);
-      trim.position.set(0, 0.06, 0);
-      trim.material = steelDark;
-      trim.parent = root;
-
-      const topBoard = MeshBuilder.CreateBox(`bJP_${id}`, { width: 2.22, height: 0.46, depth: 0.32 }, this.scene);
-      topBoard.position.set(0, 0.95, 0);
-      topBoard.material = this.mats.lowBarrierMat;
-      topBoard.parent = root;
-
-      for (const side of [-1, 1]) {
-        const cap = MeshBuilder.CreateBox(`bJC_${id}_${side}`, { width: 0.16, height: 1.2, depth: 0.38 }, this.scene);
-        cap.position.set(side * 1.06, 0.6, 0);
-        cap.material = steelDark;
-        cap.parent = root;
-
-        const refl = MeshBuilder.CreateBox(`bJR_${id}_${side}`, { width: 0.16, height: 0.14, depth: 0.16 }, this.scene);
-        refl.position.set(side * 1.06, 1.25, 0);
-        refl.material = redGlow;
-        refl.parent = root;
+        const topBoard = MeshBuilder.CreateBox(`bJP_${id}`, { width: 2.22, height: 0.46, depth: 0.32 }, this.scene);
+        topBoard.position.set(0, 0.95, 0);
+        topBoard.material = this.mats.lowBarrierMat;
+        topBoard.parent = root;
       }
     } else if (type === 'bush') {
       // 3. Classic Subway Surfers Trackside Bush + Utility Box (JUMP ONLY — solid low foliage!)

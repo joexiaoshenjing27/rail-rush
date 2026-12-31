@@ -24,7 +24,12 @@ export type ModelKey =
   | 'chaser'
   | 'drone'
   | 'train'
-  | 'train_ramp';
+  | 'train_yellow'
+  | 'train_blue'
+  | 'train_ramp'
+  | 'barrier_low'
+  | 'barrier_jump'
+  | 'barrier_cement';
 
 export const MODEL_FILES: Readonly<Record<ModelKey, string>> = {
   kai: 'kai.glb',
@@ -36,7 +41,12 @@ export const MODEL_FILES: Readonly<Record<ModelKey, string>> = {
   chaser: 'chaser.glb',
   drone: 'drone.glb',
   train: 'train.glb',
+  train_yellow: 'train_yellow.glb',
+  train_blue: 'train_blue.glb',
   train_ramp: 'train_ramp.glb',
+  barrier_low: 'barrier_low.glb',
+  barrier_jump: 'barrier_jump.glb',
+  barrier_cement: 'barrier_cement.glb',
 };
 
 export interface InstantiateOptions {
