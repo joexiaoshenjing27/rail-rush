@@ -373,8 +373,9 @@ export class CharacterRig {
     }
 
     if (s.isRolling) {
-      this.modelPivot.position.y = damp(this.modelPivot.position.y, 0, 16, dt);
-      this._playAnim('Roll', false, 1.05);
+      this.modelPivot.position.y = damp(this.modelPivot.position.y, 0, 24, dt);
+      // 44f Mixamo roll (~1.47s at 1x) scaled to 2.15x completes a crisp full somersault in 0.65s
+      this._playAnim('Roll', false, 2.15);
       return;
     }
 

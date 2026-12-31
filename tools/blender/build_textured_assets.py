@@ -136,27 +136,82 @@ def attach_bone_prop(arm_obj, bone_name, prop_obj):
 
 
 def add_inspector_props(arm_obj, head_z, chest_z):
-    """Add sculpted brown moustache + gleaming gold badge to Inspector."""
+    """Add classic forward-brim dark-navy peaked police cap, gold badges, and thick moustache to Inspector."""
     m_stache = make_mat("Insp_Moustache", "#4a2c18", rough=0.65)
     m_gold = make_mat("Insp_Gold", "#facc15", rough=0.22, metal=0.75)
+    m_navy = make_mat("Insp_CapNavy", "#172554", rough=0.45)
+    m_visor = make_mat("Insp_CapVisor", "#0f172a", rough=0.25, metal=0.15)
 
-    # Thick cartoon moustache on face (-Y is front!)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=8, radius=0.055, location=(0.0, -0.145, head_z - 0.30))
+    props = []
+
+    # 1. Classic forward-brim police cap crown covering the sideways cap
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.195, depth=0.13, location=(0.0, 0.005, head_z - 0.085))
+    crown = bpy.context.active_object
+    crown.name = "Prop_PoliceCrown"
+    crown.scale = (1.02, 1.12, 1.0)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bev = crown.modifiers.new("Bevel", "BEVEL")
+    bev.width = 0.025
+    bev.segments = 2
+    bpy.ops.object.modifier_apply(modifier=bev.name)
+    crown.data.materials.append(m_navy)
+    crown.data.polygons.foreach_set("use_smooth", [True] * len(crown.data.polygons))
+    props.append(attach_bone_prop(arm_obj, "mixamorig:Head", crown))
+
+    # Glossy black front visor pointing forward (-Y)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.21, head_z - 0.145))
+    visor = bpy.context.active_object
+    visor.name = "Prop_PoliceVisor"
+    visor.scale = (0.30, 0.18, 0.024)
+    visor.rotation_euler = (math.radians(10), 0, 0)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bev2 = visor.modifiers.new("Bevel", "BEVEL")
+    bev2.width = 0.01
+    bev2.segments = 2
+    bpy.ops.object.modifier_apply(modifier=bev2.name)
+    visor.data.materials.append(m_visor)
+    visor.data.polygons.foreach_set("use_smooth", [True] * len(visor.data.polygons))
+    props.append(attach_bone_prop(arm_obj, "mixamorig:Head", visor))
+
+    # Gold cap emblem centered on front crown
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.042, depth=0.02, location=(0.0, -0.215, head_z - 0.08), rotation=(math.radians(90), 0, 0))
+    cap_badge = bpy.context.active_object
+    cap_badge.name = "Prop_CapBadge"
+    cap_badge.data.materials.append(m_gold)
+    props.append(attach_bone_prop(arm_obj, "mixamorig:Head", cap_badge))
+
+    # 2. Thick cartoon moustache right under nose (-Y is front!)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=8, radius=0.052, location=(0.0, -0.175, head_z - 0.305))
     stache = bpy.context.active_object
     stache.name = "Prop_Moustache"
-    stache.scale = (1.65, 0.45, 0.42)
+    stache.scale = (1.75, 0.55, 0.42)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     stache.data.materials.append(m_stache)
     stache.data.polygons.foreach_set("use_smooth", [True] * len(stache.data.polygons))
-    attach_bone_prop(arm_obj, "mixamorig:Head", stache)
+    props.append(attach_bone_prop(arm_obj, "mixamorig:Head", stache))
 
-    # Gold police badge on left chest
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.045, depth=0.018, location=(0.09, -0.145, chest_z + 0.05), rotation=(math.radians(90), 0, 0))
+    # 3. Gold police badge on left chest
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.046, depth=0.018, location=(0.11, -0.155, chest_z + 0.06), rotation=(math.radians(90), 0, 0))
     badge = bpy.context.active_object
     badge.name = "Prop_GoldBadge"
     badge.data.materials.append(m_gold)
-    attach_bone_prop(arm_obj, "mixamorig:Spine2", badge)
-    return [stache, badge]
+    props.append(attach_bone_prop(arm_obj, "mixamorig:Spine2", badge))
+    return props
+
+
+def strip_root_motion(act, lock_y=False):
+    """Zero out horizontal X/Z root drift on mixamorig:Hips so every clip plays cleanly in-place."""
+    if not hasattr(act, "layers"):
+        return
+    for layer in act.layers:
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                for fc in bag.fcurves:
+                    if 'pose.bones["mixamorig:Hips"].location' in fc.data_path:
+                        if fc.array_index in (0, 2) or (lock_y and fc.array_index == 1):
+                            for kp in fc.keyframe_points:
+                                kp.co[1] = 0.0
+                            fc.update()
 
 
 def remap_player_nla(arm_obj, is_chaser=False):
@@ -169,29 +224,30 @@ def remap_player_nla(arm_obj, is_chaser=False):
 
     if is_chaser:
         mapping = [
-            ("idle", "Idle"),
-            ("run", "Run"),
-            ("lookback", "Caught"),
+            ("idle", "Idle", False),
+            ("run", "Run", False),
+            ("lookback", "Caught", False),
         ]
     else:
         mapping = [
-            ("idle", "Idle"),
-            ("run", "Run"),
-            ("jump", "Jump"),
-            ("jumpup", "Flip"),
-            ("roll", "Roll"),
-            ("fall", "Hoverboard"),
-            ("fall", "Jetpack"),
-            ("runlookback", "Stumble"),
-            ("die", "Caught"),
+            ("idle", "Idle", False),
+            ("run", "Run", False),
+            ("jump", "Jump", True),
+            ("jumpup", "Flip", True),
+            ("roll", "Roll", False),
+            ("fall", "Hoverboard", True),
+            ("fall", "Jetpack", True),
+            ("runlookback", "Stumble", False),
+            ("die", "Caught", False),
         ]
 
-    for src_name, dst_name in mapping:
+    for src_name, dst_name, lock_y in mapping:
         src_act = bpy.data.actions.get(src_name)
         if not src_act:
             continue
         act_use = src_act.copy()
         act_use.name = dst_name
+        strip_root_motion(act_use, lock_y=lock_y)
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = dst_name
         start = int(round(act_use.frame_range[0]))
@@ -271,7 +327,11 @@ def build_character_skin(cfg):
 
 
 def build_painted_subway_train():
-    """Import hand-painted dl_train.glb, normalize to W=2.15 H=3.30 L=13.50, and close both ends with windshield & headlights."""
+    """
+    Import hand-painted dl_train.glb, normalize to W=2.15 H=3.30 L=13.50, and build
+    100% FLUSH tapered front & back end-caps matching the exact 8-row side/roof silhouette,
+    UV-mapped directly onto the hand-painted front cab face inside dl_train_tex.png!
+    """
     W, H, L = 2.15, 3.30, 13.50
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC_DIR, "dl_train.glb"))
@@ -313,52 +373,84 @@ def build_painted_subway_train():
             img.scale(1024, 1024)
         img.pack()
 
-    # Build clean front & back metro cab end-caps so the train is 100% solid from every angle!
-    m_red = make_mat("Train_EndRed", "#d94326", rough=0.45)
-    m_green = make_mat("Train_EndGreen", "#84b838", rough=0.48)
-    m_glass = make_mat("Train_Windshield", "#7dd3fc", rough=0.14, metal=0.15, emit_hex="#38bdf8", emit_strength=0.16)
-    m_frame = make_mat("Train_Frame", "#1e293b", rough=0.50)
-    m_headlight = make_mat("Train_Headlight", "#fef08a", rough=0.15, emit_hex="#fde047", emit_strength=2.4)
-    m_taillight = make_mat("Train_Taillight", "#f87171", rough=0.20, emit_hex="#ef4444", emit_strength=1.8)
+    # Exact normalized 8-row tapered cross-section matching dl_train.glb's side walls & curved roof!
+    # Each row: (half_x, y_abs, z, uv_v_on_front_face)
+    # In dl_train_tex.png (Blender UV origin bottom-left):
+    #   Front cab face (left half, mirrored across x=0) lives at:
+    #     u in [0.426 (outer wall), 0.662 (center door)]
+    #     v in [0.008 (bumper bottom z=0.745) .. 0.450 (roof top z=3.300)]
+    PROFILE_ROWS = [
+        (0.945, 6.578, 0.390, 0.008),  # lower chassis skirt
+        (0.945, 6.684, 0.740, 0.012),  # under-bumper
+        (1.054, 6.750, 0.745, 0.018),  # bumper lip
+        (1.070, 6.684, 0.897, 0.055),  # lower green bumper
+        (1.075, 6.684, 1.134, 0.115),  # green-to-orange beltline
+        (0.776, 6.369, 3.030, 0.395),  # slanted orange cab wall top
+        (0.706, 6.336, 3.206, 0.432),  # curved green roof shoulder
+        (0.608, 6.328, 3.300, 0.450),  # roof top edge
+    ]
+    U_OUTER = 0.428
+    U_CENTER = 0.660
 
-    extras = [train]
+    bm = bmesh.new()
+    bm.from_mesh(train.data)
+    uv_layer = bm.loops.layers.uv.verify()
+
     for end_sign in (1.0, -1.0):
-        ey = end_sign * (L * 0.488)
-        # Main solid bulkhead
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, ey, H * 0.53))
-        cap = bpy.context.active_object
-        cap.scale = (W * 0.94, 0.28, H * 0.86)
-        cap.data.materials.append(m_red)
-        extras.append(cap)
+        # Create grid of vertices: row_verts[r] = (v_left, v_mid, v_right)
+        row_verts = []
+        for hx, y_abs, z, _v in PROFILE_ROWS:
+            yy = end_sign * y_abs
+            vl = bm.verts.new((-hx, yy, z))
+            vm = bm.verts.new((0.0, yy, z))
+            vr = bm.verts.new(( hx, yy, z))
+            row_verts.append((vl, vm, vr))
 
-        # Lower green metro stripe matching side livery
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, ey + end_sign * 0.03, H * 0.22))
-        stripe = bpy.context.active_object
-        stripe.scale = (W * 0.96, 0.26, H * 0.22)
-        stripe.data.materials.append(m_green)
-        extras.append(stripe)
+        for r in range(len(PROFILE_ROWS) - 1):
+            v0 = PROFILE_ROWS[r][3]
+            v1 = PROFILE_ROWS[r + 1][3]
+            l0, m0, r0 = row_verts[r]
+            l1, m1, r1 = row_verts[r + 1]
 
-        # Twin subway cab windshields
-        for wx in (-0.48, 0.48):
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(wx, ey + end_sign * 0.14, H * 0.66))
-            win_f = bpy.context.active_object
-            win_f.scale = (0.76, 0.06, 0.92)
-            win_f.data.materials.append(m_frame)
-            extras.append(win_f)
+            # Build left-half quad and right-half quad with outward-facing winding
+            if end_sign > 0:
+                # Outward normal = +Y
+                f_left = bm.faces.new((l0, l1, m1, m0))
+                f_right = bm.faces.new((m0, m1, r1, r0))
+                uv_l = [(U_OUTER, v0), (U_OUTER, v1), (U_CENTER, v1), (U_CENTER, v0)]
+                uv_r = [(U_CENTER, v0), (U_CENTER, v1), (U_OUTER, v1), (U_OUTER, v0)]
+            else:
+                # Outward normal = -Y
+                f_left = bm.faces.new((m0, m1, l1, l0))
+                f_right = bm.faces.new((r0, r1, m1, m0))
+                uv_l = [(U_CENTER, v0), (U_CENTER, v1), (U_OUTER, v1), (U_OUTER, v0)]
+                uv_r = [(U_OUTER, v0), (U_OUTER, v1), (U_CENTER, v1), (U_CENTER, v0)]
 
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(wx, ey + end_sign * 0.16, H * 0.66))
-            win = bpy.context.active_object
-            win.scale = (0.64, 0.05, 0.80)
-            win.data.materials.append(m_glass)
-            extras.append(win)
+            f_left.material_index = 0
+            f_right.material_index = 0
+            for loop, uv in zip(f_left.loops, uv_l):
+                loop[uv_layer].uv = uv
+            for loop, uv in zip(f_right.loops, uv_r):
+                loop[uv_layer].uv = uv
 
-        # Glowing headlights (front +Y -> Babylon -Z facing player) / taillights (rear)
-        lmat = m_headlight if end_sign > 0 else m_taillight
-        for lx in (-0.64, 0.64):
-            bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.14, depth=0.10, location=(lx, ey + end_sign * 0.16, 0.96), rotation=(math.radians(90), 0, 0))
-            lamp = bpy.context.active_object
-            lamp.data.materials.append(lmat)
-            extras.append(lamp)
+    bm.to_mesh(train.data)
+    bm.free()
+    train.data.update()
+
+    # Flush-mounted headlights on front lower green bumper (y=+6.685, z=0.96) & taillights on rear
+    m_headlight = make_mat("Train_Headlight", "#fef08a", rough=0.15, emit_hex="#fde047", emit_strength=2.2)
+    m_taillight = make_mat("Train_Taillight", "#f87171", rough=0.20, emit_hex="#ef4444", emit_strength=1.6)
+    extras = [train]
+    for lx in (-0.64, 0.64):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.125, depth=0.04, location=(lx, 6.695, 0.98), rotation=(math.radians(90), 0, 0))
+        hl = bpy.context.active_object
+        hl.data.materials.append(m_headlight)
+        extras.append(hl)
+
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.105, depth=0.04, location=(lx, -6.695, 0.98), rotation=(math.radians(90), 0, 0))
+        tl = bpy.context.active_object
+        tl.data.materials.append(m_taillight)
+        extras.append(tl)
 
     out_path = os.path.join(OUT_DIR, "train.glb")
     bpy.ops.object.select_all(action="DESELECT")
@@ -375,7 +467,80 @@ def build_painted_subway_train():
         export_image_format="AUTO",
         export_draco_mesh_compression_enable=False,
     )
-    print(f"Exported train.glb ({os.path.getsize(out_path)/1024.0:.1f} KB)")
+    print(f"Exported train.glb ({os.path.getsize(out_path)/1024.0:.1f} KB, flush UV-mapped ends)")
+
+
+def build_matching_train_ramp():
+    """Build industrial loading ramp (W=2.15 H=3.30 L=5.50) matching the green/orange/red Subway Surfers train livery."""
+    W, H, L = 2.15, 3.30, 5.50
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    m_body = make_mat("Ramp_OrangeRed", "#d94326", rough=0.48)
+    m_deck = make_mat("Ramp_Deck", "#475569", rough=0.58, metal=0.20)
+    m_yellow = make_mat("Ramp_Yellow", "#facc15", rough=0.38, emit_hex="#fde047", emit_strength=0.18)
+    m_green = make_mat("Ramp_Green", "#84b838", rough=0.48)
+
+    mesh = bpy.data.meshes.new("RampWedge")
+    bm = bmesh.new()
+    hw_bot = W * 0.48
+    hw_top = 0.62  # tapers smoothly to match train roof width (0.608m)!
+    hl = L * 0.5
+    v0 = bm.verts.new((-hw_bot,  hl, 0.0))
+    v1 = bm.verts.new(( hw_bot,  hl, 0.0))
+    v2 = bm.verts.new(( hw_bot, -hl, 0.0))
+    v3 = bm.verts.new((-hw_bot, -hl, 0.0))
+    v4 = bm.verts.new((-hw_top, -hl, H))
+    v5 = bm.verts.new(( hw_top, -hl, H))
+    v6 = bm.verts.new((-hw_bot,  hl, 0.14))
+    v7 = bm.verts.new(( hw_bot,  hl, 0.14))
+    bm.faces.new((v0, v1, v2, v3))
+    bm.faces.new((v3, v2, v5, v4))
+    bm.faces.new((v0, v6, v7, v1))
+    bm.faces.new((v6, v4, v5, v7))
+    bm.faces.new((v0, v3, v4, v6))
+    bm.faces.new((v1, v7, v5, v2))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("RampWedge", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(m_body)
+    obj.data.materials.append(m_deck)
+    for f in obj.data.polygons:
+        if f.normal.z > 0.35:
+            f.material_index = 1
+
+    objs = [obj]
+    slope_angle = math.atan2(H - 0.14, L)
+    slope_len = math.hypot(L, H - 0.14)
+    # Tapered yellow/green chevron rungs along the slope
+    for i in range(6):
+        t = (i + 0.5) / 6.0
+        ry = hl - t * L
+        rz = 0.14 + t * (H - 0.14) + 0.025
+        rw = (hw_bot * (1 - t) + hw_top * t) * 1.55
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, ry, rz))
+        bar = bpy.context.active_object
+        bar.scale = (rw, 0.22, 0.04)
+        bar.rotation_euler = (-slope_angle, 0, 0)
+        bar.data.materials.append(m_yellow if i % 2 == 0 else m_green)
+        objs.append(bar)
+
+    out_path = os.path.join(OUT_DIR, "train_ramp.glb")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=out_path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_animations=False,
+        export_materials="EXPORT",
+        export_draco_mesh_compression_enable=False,
+    )
+    print(f"Exported train_ramp.glb ({os.path.getsize(out_path)/1024.0:.1f} KB, tapered matching livery)")
 
 
 SKINS = [
@@ -394,4 +559,5 @@ if __name__ == "__main__":
     for cfg in SKINS:
         build_character_skin(cfg)
     build_painted_subway_train()
-    print("=== All hand-painted textured Subway Surfers GLBs exported! ===")
+    build_matching_train_ramp()
+    print("=== All 7 in-place characters, flush UV-mapped train.glb, and tapered train_ramp.glb exported! ===")
