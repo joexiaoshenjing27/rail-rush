@@ -85,7 +85,7 @@ export class TrackGenerator {
     this._clearAerialCoins();
 
     this.rng = new SeededRng(seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0));
-    this.nextChunkZ = -12; // Start slightly behind player at z=0
+    this.nextChunkZ = -52; // Extend railyard well behind menu camera so track never clips into sky!
     this.chunkIndex = 0;
     this.distSincePowerup = 0;
     this.nextPowerupDist = 260;
@@ -94,7 +94,8 @@ export class TrackGenerator {
     this.surfChainRemaining = 0;
 
     while (this.nextChunkZ < CONFIG.LOOKAHEAD_DISTANCE) {
-      this._spawnChunk(this.chunkIndex === 0);
+      // First two chunks (-52..-12 and -12..+28) are intro/menu safe chunks!
+      this._spawnChunk(this.chunkIndex < 2);
     }
   }
 
@@ -588,8 +589,20 @@ export class TrackGenerator {
     };
 
     if (isIntroSafe) {
-      // Friendly opening coins on center lane
-      this._addCoinLine(chunk, 1, zStart + 20, zStart + 36, 3.0, 0.95);
+      if (idx === 0) {
+        // Menu railyard backdrop: two colorful parked graffiti trains flanking behind the hero & Inspector!
+        for (const [lane, tz] of [[0, -16], [2, -19]] as const) {
+          const t = this.trainFactory.create(false, false, 0);
+          t.lane = lane;
+          t.x = CONFIG.LANE_X[lane];
+          t.z = tz;
+          t.root.position.set(t.x, 0, t.z);
+          chunk.trains.push(t);
+        }
+      } else {
+        // Friendly opening coins on center lane ahead of player (zStart = -12 -> z = +8..+24)
+        this._addCoinLine(chunk, 1, zStart + 20, zStart + 36, 3.0, 0.95);
+      }
     } else {
       this._populateFromPattern(chunk);
     }

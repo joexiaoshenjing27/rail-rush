@@ -385,13 +385,13 @@ def create_sculpted_head(name, mat, is_female=False):
 
 def create_chunky_sneaker(prefix, fx, m_shoe, m_white, m_accent, m_dark, add_rigid_fn, foot_bone):
     """Sculpted Subway Surfers chunky skate hi-top sneaker sitting cleanly at Z=0.0."""
-    # 1. Crisp beveled flat rubber outsole (Z = 0.00 to 0.075)
+    # 1. Oversized chunky beveled flat rubber outsole (iconic big Subway Surfers skate shoes!)
     sole = create_box(
         f"{prefix}_Sole",
-        (0.245, 0.44, 0.072),
-        loc=(fx, -0.075, 0.038),
+        (0.285, 0.50, 0.082),
+        loc=(fx, -0.085, 0.042),
         mat=m_white,
-        bevel=0.022,
+        bevel=0.026,
         subsurf=0,
     )
     add_rigid_fn(sole, foot_bone)
@@ -399,8 +399,8 @@ def create_chunky_sneaker(prefix, fx, m_shoe, m_white, m_accent, m_dark, add_rig
     # Dark rubber outsole tread strip at very bottom
     tread = create_box(
         f"{prefix}_Tread",
-        (0.238, 0.425, 0.022),
-        loc=(fx, -0.075, 0.011),
+        (0.276, 0.485, 0.024),
+        loc=(fx, -0.085, 0.012),
         mat=m_dark,
         bevel=0.008,
         subsurf=0,
@@ -410,10 +410,10 @@ def create_chunky_sneaker(prefix, fx, m_shoe, m_white, m_accent, m_dark, add_rig
     # 2. Main chunky sneaker body (slanted toe + high ankle counter)
     upper_rear = create_box(
         f"{prefix}_UpperRear",
-        (0.225, 0.26, 0.145),
-        loc=(fx, -0.015, 0.135),
+        (0.258, 0.29, 0.165),
+        loc=(fx, -0.02, 0.145),
         mat=m_shoe,
-        bevel=0.032,
+        bevel=0.038,
         subsurf=0,
     )
     add_rigid_fn(upper_rear, foot_bone)
@@ -599,7 +599,7 @@ def create_character_animations(arm_obj):
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="POSE")
 
-    # 1. IDLE (60 frames — confident street skater weight-shift & look-around)
+    # 1. IDLE (60 frames — true confident Subway Surfers street stance with attitude!)
     def anim_idle(arm):
         frames = [1, 16, 31, 46, 61]
         for idx, f in enumerate(frames):
@@ -607,21 +607,21 @@ def create_character_animations(arm_obj):
             breath = math.sin(t)
             sway = math.sin(t * 0.5)
             pose_reset(arm)
-            arm.pose.bones["hips"].location = Vector((0.022 + sway * 0.015, 0, -0.015 + breath * 0.015))
-            set_rot(arm, "hips", 2, -10 + sway * 4, -3)
-            set_rot(arm, "spine", breath * 1.5, 5, 2)
-            set_rot(arm, "chest", breath * 2.0, 5 - sway * 3, 1.5)
-            set_rot(arm, "head", math.sin(t) * 3, math.sin(t) * 12, math.sin(t) * 3)
-            set_rot(arm, "upperArm.L", 6 + breath * 3, 0, 14 + breath * 2)
-            set_rot(arm, "foreArm.L", -28 - breath * 5, 0, -6)
-            set_rot(arm, "upperArm.R", -5 - breath * 3, 0, -16 - breath * 2)
-            set_rot(arm, "foreArm.R", -34 + breath * 5, 0, 6)
-            set_rot(arm, "thigh.L", -10, 4, 4)
-            set_rot(arm, "shin.L", 14, 0, 0)
-            set_rot(arm, "foot.L", -4, 0, 0)
-            set_rot(arm, "thigh.R", 5, -4, -3)
-            set_rot(arm, "shin.R", 6, 0, 0)
-            set_rot(arm, "foot.R", -6, 0, 0)
+            arm.pose.bones["hips"].location = Vector((0.03 + sway * 0.018, 0, -0.025 + breath * 0.022))
+            set_rot(arm, "hips", 4, -18 + sway * 5, -4)
+            set_rot(arm, "spine", breath * 2.0, 8, 3)
+            set_rot(arm, "chest", breath * 2.5, 10 - sway * 4, 2)
+            set_rot(arm, "head", -2 + math.sin(t) * 3, 10 + math.sin(t) * 10, -4 + math.sin(t) * 3)
+            set_rot(arm, "upperArm.L", 16 + breath * 4, 0, 26 + breath * 3)
+            set_rot(arm, "foreArm.L", -52 - breath * 6, 0, -10)
+            set_rot(arm, "upperArm.R", -24 - breath * 4, 0, -28 - breath * 3)
+            set_rot(arm, "foreArm.R", -64 + breath * 6, 0, 12)
+            set_rot(arm, "thigh.L", -16, 6, 7)
+            set_rot(arm, "shin.L", 22, 0, 0)
+            set_rot(arm, "foot.L", -6, 0, 0)
+            set_rot(arm, "thigh.R", 8, -8, -6)
+            set_rot(arm, "shin.R", 10, 0, 0)
+            set_rot(arm, "foot.R", -10, 0, 0)
             key_all(arm, f)
 
     bake_nla_action(arm_obj, "Idle", 1, 61, anim_idle)
@@ -982,31 +982,29 @@ def build_character(char_cfg):
         "TorsoCore",
         torso_prof,
         18,
-        scale_xyz=(1.04, 0.72, 1.0),
-        mat=(m_inner if cid in ("kai", "zoe", "rex") else m_jacket),
+        scale_xyz=(1.08, 0.78, 1.0),
+        mat=(m_inner if cid in ("zoe", "rex") else m_jacket),
         subsurf=1,
     )
     add_blended(torso_core, [(0.90, "hips"), (1.03, "spine"), (1.18, "chest")])
 
     # Per-character signature outfit & back gear!
     if cid == "kai":
-        # Open Cobalt Hoodie Vest Panels + White Ribbed Hem + Draped Hood + Spray-Can Street Backpack
+        # Authentic Subway Surfers Pullover Street Hoodie + Kangaroo Pocket + Ribbed Hem + Draped Hood + Spray-Can Pack!
+        hoodie_hem = create_torus("HoodieHem", 0.205, 0.034, loc=(0, 0, 0.92), scale=(1.08, 0.80, 1.0), mat=m_white, maj_seg=18, min_seg=8)
+        add_rigid(hoodie_hem, "spine")
+        pocket = create_box("KangarooPkt", (0.28, 0.095, 0.14), loc=(0, -0.155, 1.02), mat=m_jacket, bevel=0.032)
+        add_rigid(pocket, "spine")
+        chest_stripe = create_box("ChestStripe", (0.36, 0.045, 0.075), loc=(0, -0.168, 1.22), mat=m_white, bevel=0.016)
+        add_rigid(chest_stripe, "chest")
+        chest_accent = create_box("ChestAccent", (0.14, 0.052, 0.055), loc=(0, -0.175, 1.22), mat=m_accent, bevel=0.012)
+        add_rigid(chest_accent, "chest")
         for sx in (-1, 1):
-            panel = create_box(
-                f"HoodiePanel_{sx}",
-                (0.145, 0.22, 0.44),
-                loc=(sx * 0.135, 0.015, 1.13),
-                mat=m_jacket,
-                bevel=0.032,
-            )
-            add_blended(panel, [(0.92, "spine"), (1.14, "chest")])
-            cord = create_cyl(f"Cord_{sx}", 0.011, 0.011, 0.17, loc=(sx * 0.055, -0.178, 1.24), mat=m_white, verts=8)
+            cord = create_cyl(f"Cord_{sx}", 0.012, 0.012, 0.16, loc=(sx * 0.055, -0.182, 1.28), mat=m_white, verts=8)
             add_rigid(cord, "chest")
-        back_panel = create_box("HoodieBack", (0.38, 0.12, 0.44), loc=(0, 0.12, 1.13), mat=m_jacket, bevel=0.032)
-        add_blended(back_panel, [(0.92, "spine"), (1.14, "chest")])
-        collar = create_torus("Collar", 0.128, 0.038, loc=(0, 0.0, 1.385), rot=(math.radians(-8), 0, 0), mat=m_jacket, maj_seg=18, min_seg=8)
+        collar = create_torus("Collar", 0.135, 0.042, loc=(0, 0.0, 1.385), rot=(math.radians(-8), 0, 0), mat=m_jacket, maj_seg=18, min_seg=8)
         add_rigid(collar, "chest")
-        hood = create_box("DrapedHood", (0.28, 0.16, 0.14), loc=(0, 0.18, 1.34), rot=(math.radians(18), 0, 0), mat=m_jacket, bevel=0.042)
+        hood = create_box("DrapedHood", (0.30, 0.18, 0.15), loc=(0, 0.185, 1.34), rot=(math.radians(18), 0, 0), mat=m_jacket, bevel=0.046)
         add_rigid(hood, "chest")
 
         # Crisp rectangular skater backpack + neon cyan spray-paint can peeking out side pocket!
@@ -1380,11 +1378,11 @@ def build_character(char_cfg):
         wrist = create_torus(f"Wrist_{side_label}", 0.060, 0.020, loc=(sx * 0.275, 0, 0.865), mat=m_accent, maj_seg=14, min_seg=6)
         add_rigid(wrist, f"foreArm.{side_label}")
 
-        # Crisp beveled cartoon skater hand + thumb (NOT a round ball mitten!)
+        # Oversized chunky cartoon skater hand + thumb (iconic Subway Surfers proportions!)
         hand_mat = m_dark if is_bot else m_skin
-        palm = create_box(f"Hand_{side_label}", (0.095, 0.085, 0.115), loc=(sx * 0.275, 0, 0.785), mat=hand_mat, bevel=0.028)
+        palm = create_box(f"Hand_{side_label}", (0.118, 0.105, 0.138), loc=(sx * 0.275, 0, 0.775), mat=hand_mat, bevel=0.034)
         add_rigid(palm, f"hand.{side_label}")
-        thumb = create_box(f"Thumb_{side_label}", (0.042, 0.042, 0.055), loc=(sx * 0.228, -0.042, 0.80), mat=hand_mat, bevel=0.014)
+        thumb = create_box(f"Thumb_{side_label}", (0.052, 0.052, 0.068), loc=(sx * 0.218, -0.052, 0.795), mat=hand_mat, bevel=0.016)
         add_rigid(thumb, f"hand.{side_label}")
 
     # =========================================================================
