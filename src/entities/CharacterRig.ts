@@ -15,6 +15,7 @@ import { AssetLoader, type InstantiatedModel } from '../render/AssetLoader';
 export interface RigAnimState {
   dt: number;
   speed: number;
+  vy: number;
   isGrounded: boolean;
   isRolling: boolean;
   isJetpack: boolean;
@@ -303,8 +304,9 @@ export class CharacterRig {
   restartRoll(): void {
     if (!this.glbModel) return;
     const rollAg = this.glbModel.getAnimation('Roll');
-    const clipSec = rollAg ? Math.max(0.3, rollAg.to - rollAg.from) : 1.44;
-    const ratio = Math.max(1.5, Math.min(3.0, clipSec / CONFIG.ROLL_DURATION));
+    const rawSpan = rollAg ? Math.max(0.25, rollAg.to - rollAg.from) : 1.1;
+    const clipSec = rawSpan > 12 ? rawSpan / 30 : rawSpan;
+    const ratio = Math.max(1.2, Math.min(2.2, clipSec / CONFIG.ROLL_DURATION));
     this._playAnim('Roll', false, ratio, true);
   }
 
@@ -385,8 +387,9 @@ export class CharacterRig {
     if (s.isRolling) {
       this.modelPivot.position.y = 0;
       const rollAg = this.glbModel?.getAnimation('Roll');
-      const clipSec = rollAg ? Math.max(0.3, rollAg.to - rollAg.from) : 1.44;
-      const ratio = Math.max(1.5, Math.min(3.0, clipSec / CONFIG.ROLL_DURATION));
+      const rawSpan = rollAg ? Math.max(0.25, rollAg.to - rollAg.from) : 1.1;
+      const clipSec = rawSpan > 12 ? rawSpan / 30 : rawSpan;
+      const ratio = Math.max(1.2, Math.min(2.2, clipSec / CONFIG.ROLL_DURATION));
       if (this.currentAnimName !== 'Roll' || !this.currentAnim?.isPlaying) {
         this._playAnim('Roll', false, ratio, true);
       }
@@ -398,7 +401,7 @@ export class CharacterRig {
       this.boardNode.position.y = bob;
       this.boardNode.rotation.z = leanZ * 1.25;
       this.boardNode.rotation.x = Math.sin(this.runPhase * 0.45) * 0.05;
-      this.modelPivot.position.y = damp(this.modelPivot.position.y, 0.12 + bob, 14, dt);
+      this.modelPivot.position.y = damp(this.modelPivot.position.y, 0.14 + bob, 14, dt);
       this._playAnim('Hoverboard', true, 1.0);
       return;
     }
@@ -407,25 +410,24 @@ export class CharacterRig {
 
     if (!s.isGrounded) {
       if (s.flipProgress > 0) {
-        this._playAnim('Flip', false, 1.45);
+        this._playAnim('Flip', false, 0.96);
+      } else if (s.vy > 0.5 || this.currentAnimName === 'Jump') {
+        this._playAnim('Jump', false, 1.0);
       } else {
-        this._playAnim('Jump', false, 1.15);
+        this._playAnim('Fall', true, 1.0);
       }
       return;
     }
 
-    // Brief stagger animation right after stumbling, then high-speed sprint
-    const isFreshStumble = s.stumbleTimer > CONFIG.STUMBLE_WINDOW_SEC - 0.75;
+    // Brief stagger animation right after stumbling, then athletic sprint
+    const isFreshStumble = s.stumbleTimer > CONFIG.STUMBLE_WINDOW_SEC - 0.65;
     if (isFreshStumble) {
-      this._playAnim('Stumble', true, 1.3);
+      this._playAnim('Stumble', false, 1.25);
       return;
     }
 
-    // Lock Run cadence strictly linearly to actual forward speed (24f = 0.80s cycle)
-    // so footfalls accelerate proportionally with ground speed instead of moonwalking.
-    const RUN_CYCLE_SEC = 0.8;
-    const STRIDE_METERS_PER_CYCLE = 5.4;
-    const runRatio = Math.max(1.2, Math.min(4.8, (s.speed * RUN_CYCLE_SEC) / STRIDE_METERS_PER_CYCLE));
+    // Natural athletic sprint cadence scaling smoothly with speed (1.15x..1.65x; never blurry windmill!)
+    const runRatio = Math.max(1.12, Math.min(1.65, 1.18 + (s.speed - CONFIG.BASE_SPEED) * 0.025));
     this._playAnim('Run', true, runRatio);
 
     if (this.fallbackBody) {

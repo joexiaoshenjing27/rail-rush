@@ -335,6 +335,7 @@ export class PlayerEntity {
     this.rig.update({
       dt,
       speed,
+      vy: this.vy,
       isGrounded: this.isGrounded,
       isRolling: this.isRolling,
       isJetpack: this.isJetpack,

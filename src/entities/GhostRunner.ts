@@ -98,7 +98,7 @@ export class GhostRunner {
           this.clonedMats.push(clone);
         }
       }
-      this._playAnim('Run', true, 1.8);
+      this._playAnim('Run', true, 1.32);
     } else {
       const fb = MeshBuilder.CreateCapsule(`ghostFb_${id}`, { height: 1.7, radius: 0.34, tessellation: 10 }, scene);
       fb.position.y = 0.85;
@@ -226,7 +226,7 @@ export class GhostRunner {
 
     const animName = ANIM_NAMES[this.animCode] ?? 'Run';
     const loop = animName === 'Run' || animName === 'Jetpack' || animName === 'Hoverboard';
-    const ratio = animName === 'Run' ? 2.4 : 1.0;
+    const ratio = animName === 'Run' ? 1.32 : 1.0;
     this._playAnim(animName, loop, ratio);
   }
 

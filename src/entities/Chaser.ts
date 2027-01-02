@@ -156,11 +156,11 @@ export class ChaserEntity {
 
     const isIdle = speed <= 0.01;
     if (this.isCaughtState) {
-      this._playAnim('Caught', false, 1.1);
+      this._playAnim('Caught', true, 1.05);
     } else if (isIdle) {
-      this._playAnim('Idle', true, 1.0);
+      this._playAnim('Idle', true, 0.95);
     } else {
-      const runRatio = Math.max(0.95, Math.min(2.0, speed / 14.5));
+      const runRatio = Math.max(1.05, Math.min(1.58, 1.12 + (speed - 15) * 0.022));
       this._playAnim('Run', true, runRatio);
     }
 
