@@ -391,15 +391,15 @@ def polish_inspector_cartoon_look(meshes):
         img.pixels.foreach_get(arr)
         arr = arr.reshape((h, w, 4))
         rgb = np.clip(arr[:, :, :3], 0.0, 1.0)
-        # Bright cartoon shadow-lift curve (fixes dark gritty PBR coat/face in StandardMaterial!)
-        rgb = np.power(rgb, 0.70) * 1.12
+        # Clean cartoon shadow-lift curve (keeps natural skin rich while brightening navy uniform & gold badge!)
+        rgb = np.power(rgb, 0.78) * 1.08
         rgb = np.clip(rgb, 0.0, 1.0)
         r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-        # Vibrant Subway Surfers Police Blue pop on blue-leaning coat & peaked cap pixels
-        is_blue = (b > r * 1.06) & (b > 0.14)
-        nr = np.where(is_blue, r * 0.72, r)
-        ng = np.where(is_blue, np.clip(g * 1.06, 0.0, 1.0), g)
-        nb = np.where(is_blue, np.clip(b * 1.38 + 0.06, 0.0, 1.0), b)
+        # Vibrant Police/Security Uniform Blue pop on blue uniform coat, trousers & peaked cap
+        is_blue = (b > r * 1.08) & (b > 0.12)
+        nr = np.where(is_blue, r * 0.76, r)
+        ng = np.where(is_blue, np.clip(g * 1.05, 0.0, 1.0), g)
+        nb = np.where(is_blue, np.clip(b * 1.32 + 0.05, 0.0, 1.0), b)
         arr[:, :, 0], arr[:, :, 1], arr[:, :, 2] = nr, ng, nb
         img.pixels.foreach_set(arr.ravel())
         img.pack()
@@ -721,11 +721,11 @@ if __name__ == "__main__":
     if only in (None, "chaser"):
         build_character(
             "chaser",
-            os.path.join(MOCAP_DIR, "torbjorn.glb"),
+            os.path.join(MOCAP_DIR, "darius-vance.glb"),
             height=2.02,
             is_chaser=True,
-            width_mul=1.06,
-            depth_mul=1.06,
+            width_mul=1.12,
+            depth_mul=1.10,
             max_polys=28000,
         )
     render_verification_sheets()
